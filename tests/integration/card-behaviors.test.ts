@@ -10,6 +10,12 @@ async function settle(ms = 0): Promise<void> {
   await new Promise((r) => setTimeout(r, ms));
 }
 
+function previewRoot(): ParentNode {
+  const hosts = document.querySelectorAll('[data-hl-intake-preview]');
+  const host = hosts[hosts.length - 1];
+  return host?.shadowRoot ?? document.body;
+}
+
 describe('intake card mandatory behaviors', () => {
   let card: HouseholdListIntakeCard;
 
@@ -20,6 +26,7 @@ describe('intake card mandatory behaviors', () => {
 
   afterEach(() => {
     card.remove();
+    document.querySelectorAll('[data-hl-intake-preview]').forEach((node) => node.remove());
   });
 
   async function mount(
@@ -80,7 +87,7 @@ describe('intake card mandatory behaviors', () => {
     (card.shadowRoot!.querySelector('button.primary') as HTMLButtonElement).click();
     await settle();
     await card.updateComplete;
-    (card.shadowRoot!.querySelector('.preview button.primary') as HTMLButtonElement).click();
+    (previewRoot().querySelector('.preview button.primary') as HTMLButtonElement).click();
     await settle(20);
     await card.updateComplete;
 
@@ -106,7 +113,7 @@ describe('intake card mandatory behaviors', () => {
     await settle();
     await card.updateComplete;
 
-    const preview = card.shadowRoot!.querySelector('.preview');
+    const preview = previewRoot().querySelector('.preview');
     expect(preview).toBeTruthy();
     expect(preview!.textContent).toMatch(/Milk/);
     expect(preview!.textContent).toMatch(/duplicates skipped/i);
@@ -121,8 +128,9 @@ describe('intake card mandatory behaviors', () => {
     (card.shadowRoot!.querySelector('button.primary') as HTMLButtonElement).click();
     await settle();
     await card.updateComplete;
-    expect(card.shadowRoot!.querySelector('img')).toBeNull();
-    expect(card.shadowRoot!.textContent).toContain('<img src=x onerror=alert(1)>');
+    const preview = previewRoot().querySelector('.preview');
+    expect(preview?.querySelector('img')).toBeNull();
+    expect(preview?.textContent).toContain('<img src=x onerror=alert(1)>');
   });
 
   it('preserves draft text across remote snapshots', async () => {
@@ -158,7 +166,7 @@ describe('intake card mandatory behaviors', () => {
     await settle();
     await card.updateComplete;
 
-    const preview = card.shadowRoot!.querySelector('.preview');
+    const preview = previewRoot().querySelector('.preview');
     expect(preview).toBeTruthy();
     expect(preview!.textContent).toMatch(/duplicates skipped/i);
     expect(preview!.querySelector('input[type="checkbox"]')).toBeTruthy();

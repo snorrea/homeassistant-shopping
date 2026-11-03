@@ -1,5 +1,6 @@
 import { css } from 'lit';
 
+/** Card chrome plus the body-level import preview (escapes section-grid clipping). */
 export const cardStyles = css`
   :host {
     display: block;
@@ -109,11 +110,30 @@ export const cardStyles = css`
     cursor: not-allowed;
   }
 
+  .preview-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: max(1rem, env(safe-area-inset-bottom)) 1rem;
+    background: color-mix(in srgb, #000 45%, transparent);
+    box-sizing: border-box;
+  }
+
   .preview {
-    border: 1px dashed var(--hl-border);
-    border-radius: 8px;
+    width: min(32rem, 100%);
+    max-height: min(70vh, 28rem);
+    overflow: auto;
+    margin: 0;
+    border: 1px solid var(--hl-border);
+    border-radius: var(--hl-radius);
     padding: 0.75rem;
-    margin-bottom: var(--hl-gap);
+    background: var(--hl-bg);
+    color: var(--hl-text);
+    box-shadow: 0 16px 48px rgb(0 0 0 / 35%);
+    box-sizing: border-box;
   }
 
   .preview h3 {

@@ -16,10 +16,11 @@ test.describe('household list intake card', () => {
     const draft = card.locator('#hl-draft');
     await draft.fill('- Bread\n- Butter\n- Milk');
     await card.getByRole('button', { name: 'Add to list' }).click();
-    await expect(card.getByRole('dialog', { name: 'Import preview' })).toBeVisible();
-    await expect(card.getByText('duplicates skipped')).toBeVisible();
-    await card.getByRole('button', { name: 'Confirm import' }).click();
-    await expect(card.getByRole('dialog', { name: 'Import preview' })).toHaveCount(0);
+    const preview = page.getByRole('dialog', { name: 'Import preview' });
+    await expect(preview).toBeVisible();
+    await expect(preview.getByText('duplicates skipped')).toBeVisible();
+    await preview.getByRole('button', { name: 'Confirm import' }).click();
+    await expect(preview).toHaveCount(0);
     await expect(draft).toHaveValue('');
 
     await page.screenshot({

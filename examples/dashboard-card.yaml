@@ -8,3 +8,8 @@
 type: custom:household-list-intake-card
 entity: todo.shopping_list
 title: Add to list
+# If this card was added earlier, the dashboard may have saved a fixed height
+# (grid_options.rows: 3). Set rows to auto so the section follows the card.
+grid_options:
+  columns: 12
+  rows: auto

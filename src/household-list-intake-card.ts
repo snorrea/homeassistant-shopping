@@ -1,4 +1,4 @@
-import { LitElement, html, nothing } from 'lit';
+import { LitElement, html, nothing, render, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { cardTitle, normalizeCardConfig, stubCardConfig } from './domain/card-config.js';
 import { planIntake, toIntakePreview, type IntakePreview } from './domain/intake-plan.js';
@@ -59,6 +59,8 @@ export class HouseholdListIntakeCard extends LitElement {
   private _lastEntityState: string | null = null;
   private _visibilityHandler = () => void this._onVisibility();
   private _connected = false;
+  /** Body host so the import prompt is not clipped by the section grid cell. */
+  private _previewHost?: HTMLDivElement;
 
   static getStubConfig(): HouseholdListIntakeCardConfig {
     return stubCardConfig();
@@ -77,8 +79,9 @@ export class HouseholdListIntakeCard extends LitElement {
     return 3;
   }
 
+  /** `rows: "auto"` so a sections layout follows content instead of a fixed cell. */
   getGridOptions(): Record<string, unknown> {
-    return { columns: 12, rows: 3 };
+    return { columns: 12, rows: 'auto', min_rows: 2 };
   }
 
   override connectedCallback(): void {
@@ -93,6 +96,7 @@ export class HouseholdListIntakeCard extends LitElement {
     this._connected = false;
     document.removeEventListener('visibilitychange', this._visibilityHandler);
     this._teardownSubscription();
+    this._closePreviewPortal();
   }
 
   private _feedback(message: string, asError = true): void {
@@ -262,6 +266,7 @@ export class HouseholdListIntakeCard extends LitElement {
       });
     }
     this._syncDraftDom();
+    this._syncPreviewPortal();
   }
 
   private _plan(allowDuplicates = false) {
@@ -437,8 +442,6 @@ export class HouseholdListIntakeCard extends LitElement {
           </div>
         </div>
 
-        ${this._renderPreview()}
-
         <div class="sr-only" role="status" aria-live="polite">${this._announce}</div>
         <span class="sr-only">Household List Intake v${CARD_VERSION}</span>
       </div>
@@ -461,49 +464,96 @@ export class HouseholdListIntakeCard extends LitElement {
     </p>`;
   }
 
-  private _renderPreview() {
-    const preview = this._preview;
-    if (!preview) return nothing;
+  private _previewTemplate(): TemplateResult {
+    const preview = this._preview!;
     const canConfirm = preview.selected.length > 0;
     const count = preview.selected.length;
     return html`
-      <div class="preview" role="dialog" aria-label="Import preview">
-        <h3>
+      <div
+        class="preview-layer"
+        @click=${() => this._cancelPreview()}
+        @keydown=${(event: KeyboardEvent) => this._onPreviewKeydown(event)}
+      >
+        <div
+          class="preview"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Import preview"
+          @click=${(event: Event) => event.stopPropagation()}
+        >
+          <h3>
+            ${canConfirm
+              ? html`Add ${count} ${pluralize(count, 'item')}`
+              : html`No new items selected`}
+            ${preview.skippedCount
+              ? html`<span class="muted">(${preview.skippedCount} duplicates skipped)</span>`
+              : nothing}
+          </h3>
           ${canConfirm
-            ? html`Add ${count} ${pluralize(count, 'item')}`
-            : html`No new items selected`}
-          ${preview.skippedCount
-            ? html`<span class="muted">(${preview.skippedCount} duplicates skipped)</span>`
-            : nothing}
-        </h3>
-        ${canConfirm
-          ? html`<ul>
-              ${preview.selected.map((name) => html`<li>${name}</li>`)}
-            </ul>`
-          : html`<p class="muted">
-              Enable Allow duplicates to include skipped items, or edit the paste.
-            </p>`}
-        <label class="checkbox-row">
-          <input
-            type="checkbox"
-            .checked=${preview.allowDuplicates}
-            @change=${this._toggleAllowDuplicates}
-          />
-          Allow duplicates
-        </label>
-        <div class="actions">
-          <button
-            class="primary"
-            type="button"
-            ?disabled=${!canConfirm || this._mutationsDisabled()}
-            @click=${this._confirmPreview}
-          >
-            Confirm import
-          </button>
-          <button type="button" @click=${this._cancelPreview}>Cancel</button>
+            ? html`<ul>
+                ${preview.selected.map((name) => html`<li>${name}</li>`)}
+              </ul>`
+            : html`<p class="muted">
+                Enable Allow duplicates to include skipped items, or edit the paste.
+              </p>`}
+          <label class="checkbox-row">
+            <input
+              type="checkbox"
+              .checked=${preview.allowDuplicates}
+              @change=${(event: Event) => this._toggleAllowDuplicates(event)}
+            />
+            Allow duplicates
+          </label>
+          <div class="actions">
+            <button
+              class="primary"
+              type="button"
+              ?disabled=${!canConfirm || this._mutationsDisabled()}
+              @click=${() => this._confirmPreview()}
+            >
+              Confirm import
+            </button>
+            <button type="button" @click=${() => this._cancelPreview()}>Cancel</button>
+          </div>
         </div>
       </div>
     `;
+  }
+
+  private _onPreviewKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') this._cancelPreview();
+  }
+
+  private _syncPreviewPortal(): void {
+    if (!this._preview) {
+      this._closePreviewPortal();
+      return;
+    }
+    if (!this._previewHost) {
+      const host = document.createElement('div');
+      host.setAttribute('data-hl-intake-preview', '');
+      const root = host.attachShadow({ mode: 'open' });
+      const sheet = cardStyles.styleSheet;
+      if (sheet) {
+        root.adoptedStyleSheets = [sheet];
+      } else {
+        const style = document.createElement('style');
+        style.textContent = cardStyles.cssText;
+        root.appendChild(style);
+      }
+      document.body.appendChild(host);
+      this._previewHost = host;
+    }
+    render(this._previewTemplate(), this._previewHost.shadowRoot!);
+  }
+
+  private _closePreviewPortal(): void {
+    const host = this._previewHost;
+    if (!host) return;
+    const root = host.shadowRoot;
+    if (root) render(nothing, root);
+    host.remove();
+    this._previewHost = undefined;
   }
 }
 

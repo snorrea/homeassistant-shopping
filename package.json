@@ -1,6 +1,6 @@
 {
   "name": "household-list-intake-card",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "description": "Home Assistant Lovelace intake companion for bulk shopping-list paste import",
   "type": "module",
   "private": true,
