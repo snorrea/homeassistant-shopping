@@ -1,6 +1,6 @@
 # Build status — intake-only companion card
 
-Last updated: 2026-11-03 (quality loop complete → `0.3.6`)
+Last updated: 2026-11-03 (import preview overlay → `0.3.7`)
 
 ## Verdict
 
@@ -10,7 +10,7 @@ Last updated: 2026-11-03 (quality loop complete → `0.3.6`)
 
 | Item | Value |
 | --- | --- |
-| Version | `0.3.6` |
+| Version | `0.3.7` |
 | Element | `household-list-intake-card` |
 | Bundle | `dist/household-list-intake-card.js` |
 | SHA-256 | `10b113620bf9f9381796d46c62d17639cd16ada8318f43f06d5f5d3d032bbc02` |
@@ -36,4 +36,4 @@ npm run lint && npm run typecheck && npm test && npm run build && npm run test:e
 ## Redeploy
 
 1. `npm run deploy:samba`
-2. Resource `/local/household-list-intake-card.js?v=0.3.6`
+2. Resource `/local/household-list-intake-card.js?v=0.3.7`
