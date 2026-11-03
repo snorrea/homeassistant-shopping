@@ -33,7 +33,6 @@ export interface DedupeOptions {
 
 export interface DedupeResult {
   selected: string[];
-  skippedDuplicates: string[];
   skippedCount: number;
 }
 
@@ -47,16 +46,16 @@ const HEADING = /^#{1,6}\s+/u;
 const FENCE = /^```/;
 
 /** Normalize newlines and split into lines preserving order. */
-export function splitLines(raw: string): string[] {
+function splitLines(raw: string): string[] {
   return raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
 }
 
 /** Strip one leading list marker; leave quantity/text intact. Trim leading whitespace/tabs first. */
-export function stripListMarker(line: string): string {
+function stripListMarker(line: string): string {
   return line.trimStart().replace(LIST_MARKER, '');
 }
 
-export function isIgnorableLine(line: string): boolean {
+function isIgnorableLine(line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed) return true;
   if (HEADING.test(trimmed)) return true;
@@ -155,7 +154,7 @@ export function dedupeCandidates(
   options: DedupeOptions,
 ): DedupeResult {
   if (options.allowDuplicates) {
-    return { selected: [...candidates], skippedDuplicates: [], skippedCount: 0 };
+    return { selected: [...candidates], skippedCount: 0 };
   }
 
   const existing = new Set(
@@ -163,21 +162,17 @@ export function dedupeCandidates(
   );
   const seen = new Set<string>();
   const selected: string[] = [];
-  const skippedDuplicates: string[] = [];
+  let skippedCount = 0;
 
   for (const candidate of candidates) {
     const key = normalizeForCompare(candidate);
     if (existing.has(key) || seen.has(key)) {
-      skippedDuplicates.push(candidate);
+      skippedCount += 1;
       continue;
     }
     seen.add(key);
     selected.push(candidate);
   }
 
-  return {
-    selected,
-    skippedDuplicates,
-    skippedCount: skippedDuplicates.length,
-  };
+  return { selected, skippedCount };
 }

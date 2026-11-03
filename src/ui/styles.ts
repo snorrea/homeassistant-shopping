@@ -25,11 +25,7 @@ export const cardStyles = css`
   }
 
   .header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--hl-gap);
-    margin-bottom: 0.75rem;
+    margin-bottom: var(--hl-gap);
   }
 
   h2 {
@@ -40,7 +36,7 @@ export const cardStyles = css`
   }
 
   .status-banner {
-    margin: 0 0 0.75rem;
+    margin: 0 0 var(--hl-gap);
     padding: 0.6rem 0.75rem;
     border-radius: 8px;
     background: color-mix(in srgb, var(--hl-accent) 12%, transparent);
@@ -60,7 +56,7 @@ export const cardStyles = css`
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    margin-bottom: 0.75rem;
+    margin-bottom: var(--hl-gap);
   }
 
   textarea {
@@ -117,7 +113,7 @@ export const cardStyles = css`
     border: 1px dashed var(--hl-border);
     border-radius: 8px;
     padding: 0.75rem;
-    margin-bottom: 0.75rem;
+    margin-bottom: var(--hl-gap);
   }
 
   .preview h3 {
@@ -126,7 +122,7 @@ export const cardStyles = css`
   }
 
   .preview ul {
-    margin: 0 0 0.75rem;
+    margin: 0 0 var(--hl-gap);
     padding-left: 1.1rem;
     max-height: 12rem;
     overflow: auto;
@@ -159,15 +155,6 @@ export const cardStyles = css`
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      transition: none !important;
-      animation: none !important;
-    }
   }
 
   @media (max-width: 420px) {

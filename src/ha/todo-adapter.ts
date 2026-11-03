@@ -1,22 +1,25 @@
+import { isTodoEntityId } from '../domain/todo-id.js';
 import {
+  type CardLoadState,
   type HomeAssistant,
-  type TodoCapabilities,
   type TodoItem,
   type TodoItemStatus,
   TodoEntityFeature,
 } from '../types.js';
 
+export type TodoAdapterErrorCode =
+  | 'invalid_entity'
+  | 'unavailable'
+  | 'unauthorized'
+  | 'unsupported'
+  | 'subscribe_failed'
+  | 'mutation_failed'
+  | 'offline';
+
 export class TodoAdapterError extends Error {
   constructor(
     message: string,
-    readonly code:
-      | 'invalid_entity'
-      | 'unavailable'
-      | 'unauthorized'
-      | 'unsupported'
-      | 'subscribe_failed'
-      | 'mutation_failed'
-      | 'offline',
+    readonly code: TodoAdapterErrorCode,
   ) {
     super(message);
     this.name = 'TodoAdapterError';
@@ -35,16 +38,14 @@ function hasFeature(supported: number, feature: number): boolean {
 }
 
 /** HA WebSocket rejects often arrive as plain `{ code, message }` objects. */
-export function extractHaError(err: unknown): { message: string; code?: string } {
+function extractHaError(err: unknown): { message: string; code?: string } {
   if (err instanceof Error) {
     return { message: err.message };
   }
   if (err && typeof err === 'object') {
     const obj = err as Record<string, unknown>;
     const message =
-      typeof obj.message === 'string' && obj.message
-        ? obj.message
-        : 'Request failed.';
+      typeof obj.message === 'string' && obj.message ? obj.message : 'Request failed.';
     const code = typeof obj.code === 'string' ? obj.code : undefined;
     return code ? { message, code } : { message };
   }
@@ -56,8 +57,30 @@ function isUnauthorized(info: { message: string; code?: string }): boolean {
   return /auth|permission|unauthorized|not allowed/i.test(info.message);
 }
 
-function isNotFound(info: { message: string; code?: string }): boolean {
-  return /not found|unknown|does not exist|unable to find/i.test(info.message);
+function throwMappedMutationError(err: unknown, unauthorizedMessage: string): never {
+  const info = extractHaError(err);
+  if (isUnauthorized(info)) {
+    throw new TodoAdapterError(unauthorizedMessage, 'unauthorized');
+  }
+  throw new TodoAdapterError(info.message, 'mutation_failed');
+}
+
+export function loadStateFromAdapterError(err: unknown): {
+  loadState: CardLoadState;
+  message: string;
+} {
+  if (err instanceof TodoAdapterError) {
+    if (err.code === 'offline') return { loadState: 'offline', message: err.message };
+    if (err.code === 'unauthorized') return { loadState: 'unauthorized', message: err.message };
+    if (err.code === 'unavailable' || err.code === 'invalid_entity') {
+      return { loadState: 'unavailable', message: err.message };
+    }
+    return { loadState: 'error', message: err.message };
+  }
+  return {
+    loadState: 'error',
+    message: err instanceof Error ? err.message : 'Something went wrong.',
+  };
 }
 
 export function validateTodoEntity(
@@ -73,7 +96,7 @@ export function validateTodoEntity(
       ),
     };
   }
-  if (!entityId.startsWith('todo.')) {
+  if (!isTodoEntityId(entityId)) {
     return {
       ok: false,
       error: new TodoAdapterError(
@@ -101,24 +124,17 @@ export function validateTodoEntity(
   if (state.state === 'unavailable') {
     return {
       ok: false,
-      error: new TodoAdapterError(
-        `Entity ${entityId} reports unavailable.`,
-        'unavailable',
-      ),
+      error: new TodoAdapterError(`Entity ${entityId} reports unavailable.`, 'unavailable'),
     };
   }
   return { ok: true, entityId };
 }
 
-export function detectCapabilities(hass: HomeAssistant, entityId: string): TodoCapabilities {
-  const state = hass.states[entityId];
-  const supportedFeatures = Number(state?.attributes.supported_features ?? 0);
-  return {
-    supportedFeatures,
-    canCreate: hasFeature(supportedFeatures, TodoEntityFeature.CREATE_TODO_ITEM),
-    canUpdate: hasFeature(supportedFeatures, TodoEntityFeature.UPDATE_TODO_ITEM),
-    canDelete: hasFeature(supportedFeatures, TodoEntityFeature.DELETE_TODO_ITEM),
-  };
+export function canCreateItems(hass: HomeAssistant, entityId: string): boolean {
+  const supportedFeatures = Number(
+    hass.states[entityId]?.attributes.supported_features ?? 0,
+  );
+  return hasFeature(supportedFeatures, TodoEntityFeature.CREATE_TODO_ITEM);
 }
 
 function normalizeItems(raw: unknown): TodoItem[] {
@@ -133,15 +149,26 @@ function normalizeItems(raw: unknown): TodoItem[] {
         obj.status === 'completed' ? 'completed' : 'needs_action';
       const item: TodoItem = { summary, status };
       if (typeof obj.uid === 'string' && obj.uid) item.uid = obj.uid;
-      if (typeof obj.description === 'string') item.description = obj.description;
-      if (typeof obj.due === 'string') item.due = obj.due;
       return item;
     })
     .filter((item): item is TodoItem => item !== null);
 }
 
 /** Explicit statuses — HA defaults `todo.get_items` to needs_action-only. */
-export const GET_ITEMS_STATUSES = ['needs_action', 'completed'] as const;
+const GET_ITEMS_STATUSES = ['needs_action', 'completed'] as const;
+
+const MISSING_ITEMS = 'Home Assistant did not return to-do items for this list.';
+
+function itemsFromServiceResponse(
+  response: Record<string, { items?: unknown }> | undefined,
+  entityId: string,
+): TodoItem[] {
+  const bucket = response?.[entityId];
+  if (!bucket) {
+    throw new TodoAdapterError(MISSING_ITEMS, 'subscribe_failed');
+  }
+  return normalizeItems(bucket.items);
+}
 
 async function listItemsViaService(
   hass: HomeAssistant,
@@ -158,20 +185,7 @@ async function listItemsViaService(
     true,
   )) as Record<string, { items?: unknown }> | undefined;
 
-  if (!response || typeof response !== 'object') {
-    throw new TodoAdapterError(
-      'Home Assistant did not return to-do items for this list.',
-      'subscribe_failed',
-    );
-  }
-  const bucket = response[entityId];
-  if (!bucket) {
-    throw new TodoAdapterError(
-      'Home Assistant did not return to-do items for this list.',
-      'subscribe_failed',
-    );
-  }
-  return normalizeItems(bucket.items);
+  return itemsFromServiceResponse(response, entityId);
 }
 
 export async function listItems(
@@ -188,6 +202,7 @@ export async function listItems(
     try {
       return await listItemsViaService(hass, entityId);
     } catch (err) {
+      if (err instanceof TodoAdapterError) throw err;
       const info = extractHaError(err);
       if (isUnauthorized(info)) {
         throw new TodoAdapterError(
@@ -195,7 +210,6 @@ export async function listItems(
           'unauthorized',
         );
       }
-      if (err instanceof TodoAdapterError) throw err;
       throw new TodoAdapterError(info.message || extractHaError(wsErr).message, 'subscribe_failed');
     }
   }
@@ -248,87 +262,12 @@ export async function addItem(
   entityId: string,
   summary: string,
 ): Promise<void> {
-  const caps = detectCapabilities(hass, entityId);
-  if (!caps.canCreate) {
-    throw new TodoAdapterError(
-      'This list does not support creating items.',
-      'unsupported',
-    );
+  if (!canCreateItems(hass, entityId)) {
+    throw new TodoAdapterError('This list does not support creating items.', 'unsupported');
   }
   try {
     await hass.callService('todo', 'add_item', { item: summary }, { entity_id: entityId });
   } catch (err) {
-    const info = extractHaError(err);
-    if (isUnauthorized(info)) {
-      throw new TodoAdapterError('You do not have permission to add items.', 'unauthorized');
-    }
-    throw new TodoAdapterError(info.message, 'mutation_failed');
-  }
-}
-
-export async function updateItemStatus(
-  hass: HomeAssistant,
-  entityId: string,
-  uid: string,
-  status: TodoItemStatus,
-): Promise<void> {
-  const caps = detectCapabilities(hass, entityId);
-  if (!caps.canUpdate) {
-    throw new TodoAdapterError(
-      'This list does not support updating items.',
-      'unsupported',
-    );
-  }
-  if (!uid) {
-    throw new TodoAdapterError(
-      'Cannot update an item without a backend identifier (uid).',
-      'mutation_failed',
-    );
-  }
-  try {
-    await hass.callService(
-      'todo',
-      'update_item',
-      { item: uid, status },
-      { entity_id: entityId },
-    );
-  } catch (err) {
-    const info = extractHaError(err);
-    if (isUnauthorized(info)) {
-      throw new TodoAdapterError('You do not have permission to update items.', 'unauthorized');
-    }
-    if (isNotFound(info)) {
-      throw new TodoAdapterError(
-        'That item is no longer on the list. It was not recreated.',
-        'mutation_failed',
-      );
-    }
-    throw new TodoAdapterError(info.message, 'mutation_failed');
-  }
-}
-
-/** Explicit user action only — never call from check-off. */
-export async function removeCompletedItems(
-  hass: HomeAssistant,
-  entityId: string,
-): Promise<void> {
-  const caps = detectCapabilities(hass, entityId);
-  if (!caps.canDelete) {
-    throw new TodoAdapterError(
-      'This list does not support removing completed items.',
-      'unsupported',
-    );
-  }
-  try {
-    await hass.callService('todo', 'remove_completed_items', {}, { entity_id: entityId });
-  } catch (err) {
-    const info = extractHaError(err);
-    if (isUnauthorized(info)) {
-      throw new TodoAdapterError(
-        'You do not have permission to remove completed items.',
-        'unauthorized',
-      );
-    }
-    throw new TodoAdapterError(info.message, 'mutation_failed');
+    throwMappedMutationError(err, 'You do not have permission to add items.');
   }
 }

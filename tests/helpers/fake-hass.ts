@@ -4,8 +4,6 @@ import { TodoEntityFeature } from '../../src/types.js';
 export interface FakeTodoBackend {
   items: TodoItem[];
   failNextAdd?: boolean;
-  failNextUpdate?: boolean;
-  failNextRemoveCompleted?: boolean;
   denyWrites?: boolean;
   denyReads?: boolean;
   rejectSubscribe?: boolean;
@@ -33,17 +31,12 @@ export function createFakeHass(
     missingEntity?: boolean;
   },
 ): HomeAssistant {
-  const features =
-    options?.supportedFeatures ??
-    TodoEntityFeature.CREATE_TODO_ITEM |
-      TodoEntityFeature.UPDATE_TODO_ITEM |
-      TodoEntityFeature.DELETE_TODO_ITEM;
+  const features = options?.supportedFeatures ?? TodoEntityFeature.CREATE_TODO_ITEM;
 
   const entity: HassEntity = {
     entity_id: entityId,
     state: String(backend.items.filter((i) => i.status !== 'completed').length),
     attributes: {
-      friendly_name: 'Shopping',
       supported_features: features,
     },
   };
@@ -108,7 +101,7 @@ export function createFakeHass(
       ];
       if (domain !== 'todo') throw new Error('bad domain');
       if (backend.denyReads && service === 'get_items') deny('unauthorized');
-      if (backend.denyWrites && (service === 'add_item' || service === 'update_item')) {
+      if (backend.denyWrites && service === 'add_item') {
         deny('not allowed');
       }
       if (service === 'get_items') {
@@ -134,35 +127,6 @@ export function createFakeHass(
           summary,
           status: 'needs_action',
         });
-        emit();
-        return undefined;
-      }
-      if (service === 'update_item') {
-        if (backend.failNextUpdate) {
-          backend.failNextUpdate = false;
-          throw new Error('network failure');
-        }
-        const uid = String(data.item ?? '');
-        const item = backend.items.find((i) => i.uid === uid);
-        if (!item) {
-          if (backend.plainObjectErrors) {
-            throw { code: 'home_assistant_error', message: 'Unable to find to-do list item' };
-          }
-          throw new Error('not found');
-        }
-        if (data.status === 'completed' || data.status === 'needs_action') {
-          item.status = data.status;
-        }
-        emit();
-        return undefined;
-      }
-      if (service === 'remove_completed_items') {
-        if (backend.failNextRemoveCompleted) {
-          backend.failNextRemoveCompleted = false;
-          throw new Error('network failure');
-        }
-        if (backend.denyWrites) deny('not allowed');
-        backend.items = backend.items.filter((i) => i.status !== 'completed');
         emit();
         return undefined;
       }
