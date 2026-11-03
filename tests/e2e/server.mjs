@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const hostDir = join(root, 'tests/e2e/host');
-const distFile = join(root, 'dist/household-lists-card.js');
+const distFile = join(root, 'dist/household-list-intake-card.js');
 const port = Number(process.env.PORT || 4173);
 
 const types = {
@@ -20,7 +20,7 @@ const server = http.createServer(async (req, res) => {
   let filePath;
   if (url.pathname === '/' || url.pathname === '/index.html') {
     filePath = join(hostDir, 'index.html');
-  } else if (url.pathname === '/household-lists-card.js') {
+  } else if (url.pathname === '/household-list-intake-card.js') {
     filePath = distFile;
   } else {
     filePath = join(hostDir, url.pathname.slice(1));

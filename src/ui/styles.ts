@@ -12,12 +12,10 @@ export const cardStyles = css`
     --hl-border: var(--ha-card-border-color, var(--divider-color));
     --hl-accent: var(--primary-color);
     --hl-danger: var(--error-color, #db4437);
-    --hl-ok: var(--success-color, var(--primary-color));
     color: var(--hl-text);
     font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, inherit));
   }
 
-  ha-card,
   .card {
     background: var(--hl-bg);
     border-radius: var(--hl-radius);
@@ -28,7 +26,7 @@ export const cardStyles = css`
 
   .header {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--hl-gap);
     margin-bottom: 0.75rem;
@@ -39,12 +37,6 @@ export const cardStyles = css`
     font-size: 1.15rem;
     font-weight: 600;
     line-height: 1.3;
-  }
-
-  .count {
-    color: var(--hl-muted);
-    font-size: 0.9rem;
-    white-space: nowrap;
   }
 
   .status-banner {
@@ -86,8 +78,7 @@ export const cardStyles = css`
   }
 
   textarea:focus-visible,
-  button:focus-visible,
-  .item-row:focus-visible {
+  button:focus-visible {
     outline: 2px solid var(--hl-accent);
     outline-offset: 2px;
   }
@@ -153,68 +144,9 @@ export const cardStyles = css`
     min-height: var(--hl-touch);
   }
 
-  .item-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-
-  .item-row {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    min-height: var(--hl-touch);
-    width: 100%;
-    text-align: left;
-    background: transparent;
-    border: none;
-    border-radius: 8px;
-    padding: 0.35rem 0.4rem;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .item-row:hover {
-    background: color-mix(in srgb, var(--hl-accent) 8%, transparent);
-  }
-
-  .check {
-    flex: 0 0 auto;
-    width: 1.35rem;
-    height: 1.35rem;
-    border: 2px solid var(--hl-muted);
-    border-radius: 4px;
-    display: inline-block;
-  }
-
-  .item-text {
-    flex: 1 1 auto;
-    word-break: break-word;
-    line-height: 1.35;
-  }
-
-  .empty,
   .muted {
     color: var(--hl-muted);
-    font-size: 0.95rem;
-  }
-
-  .undo-bar {
-    position: sticky;
-    bottom: 0;
-    margin-top: 0.75rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.65rem 0.75rem;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--hl-ok) 16%, var(--hl-bg));
-    border: 1px solid var(--hl-border);
+    font-size: 0.9rem;
   }
 
   .sr-only {

@@ -1,22 +1,12 @@
 import { LitElement, html, nothing } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { repeat } from 'lit/directives/repeat.js';
 import { dedupeCandidates, parseGroceryList } from './domain/parse-list.js';
-import {
-  applyOptimisticStatus,
-  filterActive,
-  findByUid,
-  itemKey,
-  reconcileSnapshot,
-  type PendingMutation,
-} from './domain/reconcile.js';
 import {
   addItem,
   detectCapabilities,
   listItems,
   subscribeItems,
   TodoAdapterError,
-  updateItemStatus,
   validateTodoEntity,
   type SubscribeHandle,
 } from './ha/todo-adapter.js';
@@ -28,8 +18,6 @@ import {
   type ImportProgress,
   type TodoCapabilities,
   type TodoItem,
-  type UndoState,
-  UNDO_WINDOW_MS,
 } from './types.js';
 import { cardStyles } from './ui/styles.js';
 
@@ -41,12 +29,14 @@ interface PreviewState {
   raw: string;
 }
 
-export class HouseholdListsCard extends LitElement {
+/** Intake companion: bulk paste/add only. Native HA list owns viewing/check-off. */
+export class HouseholdListIntakeCard extends LitElement {
   static override styles = cardStyles;
 
   @property({ attribute: false }) hass?: HomeAssistant;
 
   @state() private _config?: HouseholdListsCardConfig;
+  /** Silent snapshot for dedupe against incomplete items — never rendered as rows. */
   @state() private _items: TodoItem[] = [];
   @state() private _loadState: CardLoadState = 'idle';
   @state() private _errorMessage = '';
@@ -54,28 +44,22 @@ export class HouseholdListsCard extends LitElement {
   @state() private _preview: PreviewState | null = null;
   @state() private _importing = false;
   @state() private _importProgress: ImportProgress | null = null;
-  @state() private _undo: UndoState | null = null;
-  @state() private _busyUids: string[] = [];
   @state() private _announce = '';
   @state() private _capabilities: TodoCapabilities | null = null;
   @state() private _subscribeMode: 'subscribe' | 'fallback' | null = null;
-  @state() private _missingUids = false;
 
   private _generation = 0;
   private _readSeq = 0;
-  private _pending: PendingMutation[] = [];
   private _subscription: SubscribeHandle | null = null;
   private _entityId: string | null = null;
   private _lastEntityState: string | null = null;
-  private _undoTimer: ReturnType<typeof setTimeout> | null = null;
   private _visibilityHandler = () => void this._onVisibility();
   private _connected = false;
 
   static getStubConfig(): HouseholdListsCardConfig {
     return {
       entity: 'todo.shopping_list',
-      title: 'Shopping',
-      hide_completed: true,
+      title: 'Add to list',
     };
   }
 
@@ -91,7 +75,6 @@ export class HouseholdListsCard extends LitElement {
     }
     const next: HouseholdListsCardConfig = {
       entity: config.entity,
-      hide_completed: config.hide_completed !== false,
     };
     if (typeof config.title === 'string') next.title = config.title;
     if (typeof config.type === 'string') next.type = config.type;
@@ -104,11 +87,11 @@ export class HouseholdListsCard extends LitElement {
   }
 
   getCardSize(): number {
-    return 6;
+    return 3;
   }
 
   getGridOptions(): Record<string, unknown> {
-    return { columns: 12, rows: 6 };
+    return { columns: 12, rows: 3 };
   }
 
   override connectedCallback(): void {
@@ -123,7 +106,6 @@ export class HouseholdListsCard extends LitElement {
     this._connected = false;
     document.removeEventListener('visibilitychange', this._visibilityHandler);
     this._teardownSubscription();
-    this._clearUndoTimer();
   }
 
   private _onHassUpdate(): void {
@@ -176,7 +158,6 @@ export class HouseholdListsCard extends LitElement {
     this._subscribeMode = null;
   }
 
-  /** True when this card instance/entity no longer owns the in-flight work. */
   private _opSuperseded(generation: number, entityId: string): boolean {
     return generation !== this._generation || entityId !== this._entityId || !this._connected;
   }
@@ -193,16 +174,11 @@ export class HouseholdListsCard extends LitElement {
     this._teardownSubscription();
     const generation = ++this._generation;
     this._readSeq = 0;
-    this._pending = [];
     this._items = [];
-    this._busyUids = [];
     this._importing = false;
     this._preview = null;
     this._importProgress = null;
-    this._missingUids = false;
     this._entityId = null;
-    this._clearUndoTimer();
-    this._undo = null;
     this._loadState = 'loading';
     this._errorMessage = '';
 
@@ -231,16 +207,12 @@ export class HouseholdListsCard extends LitElement {
       }
       this._subscription = handle;
       this._subscribeMode = handle.mode;
-      if (handle.mode === 'fallback') {
-        // Initial snapshot already delivered by subscribeItems fallback path.
-      }
     } catch (err) {
       if (generation !== this._generation) return;
       this._applyAdapterError(err);
     }
   }
 
-  /** @returns true when an authoritative snapshot was applied for this request. */
   private async _refreshItems(): Promise<boolean> {
     const generation = this._generation;
     const seq = ++this._readSeq;
@@ -261,18 +233,8 @@ export class HouseholdListsCard extends LitElement {
 
   private _receiveItems(items: TodoItem[], generation: number): void {
     if (generation !== this._generation || !this._connected) return;
-    const reconciled = reconcileSnapshot(items, this._pending, generation);
-    this._items = reconciled;
-    // Drop pending mutations confirmed by server, or removed remotely.
-    this._pending = this._pending.filter((p) => {
-      const server = findByUid(items, p.uid);
-      if (!server) return false;
-      return server.status !== p.expectedStatus;
-    });
-    const active = filterActive(reconciled, this._config?.hide_completed !== false);
-    this._missingUids = active.some((item) => !item.uid);
-    this._loadState = active.length === 0 ? 'empty' : 'ready';
-    // Do not clear _errorMessage here — import/mutation errors must survive refresh.
+    this._items = items.map((item) => ({ ...item }));
+    this._loadState = 'ready';
   }
 
   private _applyAdapterError(err: unknown): void {
@@ -289,21 +251,16 @@ export class HouseholdListsCard extends LitElement {
     this._errorMessage = err instanceof Error ? err.message : 'Something went wrong.';
   }
 
-  private _activeItems(): TodoItem[] {
-    return filterActive(this._items, this._config?.hide_completed !== false);
-  }
-
   private _onDraftInput(event: Event): void {
     const target = event.target as HTMLTextAreaElement;
     this._draft = target.value;
     if (this._preview) this._preview = null;
+    // Clear parse/import banners once the user edits (retry with fresh draft).
+    if (this._errorMessage && this._loadState === 'ready') {
+      this._errorMessage = '';
+    }
   }
 
-  /**
-   * Keep the native textarea value in sync without resetting selection/focus
-   * when remote list updates re-render the card. Pass force=true after
-   * programmatic draft changes (import success / partial failure rewrite).
-   */
   private _syncDraftDom(force = false): void {
     const el = this.renderRoot?.querySelector('#hl-draft') as HTMLTextAreaElement | null;
     if (!el) return;
@@ -344,7 +301,6 @@ export class HouseholdListsCard extends LitElement {
       return;
     }
 
-    // Always show preview when duplicates were skipped so Allow duplicates is reachable.
     this._errorMessage = '';
     this._preview = {
       selected: deduped.selected,
@@ -356,7 +312,7 @@ export class HouseholdListsCard extends LitElement {
   }
 
   private _onPrimaryAdd(): void {
-    if (this._importing || this._loadState === 'offline') return;
+    if (this._mutationsDisabled()) return;
     if (!this._capabilities?.canCreate) {
       this._errorMessage = 'This list does not support creating items.';
       this._announce = this._errorMessage;
@@ -379,7 +335,6 @@ export class HouseholdListsCard extends LitElement {
         void this._runImport(deduped.selected);
         return;
       }
-      // Single duplicate — show preview so Allow duplicates is available.
       this._buildPreview(false);
       return;
     }
@@ -409,7 +364,6 @@ export class HouseholdListsCard extends LitElement {
     remainingLines: string[],
   ): Promise<void> {
     this._importing = false;
-    // Entity/config supersession: do not paint UI for the old list.
     if (this._opSuperseded(generation, entityId)) return;
 
     const leftover = remainingLines.filter(Boolean);
@@ -486,7 +440,7 @@ export class HouseholdListsCard extends LitElement {
       try {
         await addItem(hass, entityId, item);
         confirmed += 1;
-        remaining[i] = ''; // mark done
+        remaining[i] = '';
         if (this._isStaleOp(generation, entityId)) {
           await this._abortImport(generation, entityId, confirmed, remaining.slice(i + 1));
           return;
@@ -496,7 +450,6 @@ export class HouseholdListsCard extends LitElement {
           await this._abortImport(generation, entityId, confirmed, remaining.slice(i));
           return;
         }
-        // Ambiguous network: refresh and stop without blind retry.
         failed.push(...remaining.slice(i).filter(Boolean));
         const msg =
           err instanceof TodoAdapterError
@@ -538,193 +491,15 @@ export class HouseholdListsCard extends LitElement {
     await this._refreshItems();
   }
 
-  private _setBusy(uid: string, busy: boolean): void {
-    if (busy) {
-      if (!this._busyUids.includes(uid)) this._busyUids = [...this._busyUids, uid];
-      return;
-    }
-    this._busyUids = this._busyUids.filter((id) => id !== uid);
-  }
-
-  private async _completeItem(item: TodoItem): Promise<void> {
-    if (
-      !item.uid ||
-      this._busyUids.includes(item.uid) ||
-      this._importing ||
-      this._loadState === 'offline' ||
-      this._loadState === 'loading' ||
-      this.hass?.connection?.connected === false
-    ) {
-      return;
-    }
-    if (!this._capabilities?.canUpdate) {
-      this._errorMessage = 'This list does not support updating items.';
-      this._announce = this._errorMessage;
-      return;
-    }
-
-    const hass = this.hass;
-    const entityId = this._entityId;
-    if (!hass || !entityId) return;
-
-    const uid = item.uid;
-    const generation = this._generation;
-    this._setBusy(uid, true);
-    this._pending = [
-      ...this._pending,
-      { uid, expectedStatus: 'completed', generation },
-    ];
-    this._items = applyOptimisticStatus(this._items, uid, 'completed');
-    const active = this._activeItems();
-    this._loadState = active.length === 0 ? 'empty' : 'ready';
-
-    try {
-      await updateItemStatus(hass, entityId, uid, 'completed');
-      if (this._isStaleOp(generation, entityId)) {
-        this._setBusy(uid, false);
-        return;
-      }
-      this._showUndo({ uid, summary: item.summary, expiresAt: Date.now() + UNDO_WINDOW_MS });
-      this._announce = `Completed ${item.summary}. Undo available.`;
-      this._setBusy(uid, false);
-      await this._refreshItems();
-    } catch (err) {
-      if (this._isStaleOp(generation, entityId)) {
-        this._setBusy(uid, false);
-        return;
-      }
-      this._pending = this._pending.filter(
-        (p) => !(p.uid === uid && p.generation === generation),
-      );
-      const refreshed = await this._refreshItems();
-      if (this._isStaleOp(generation, entityId)) {
-        this._setBusy(uid, false);
-        return;
-      }
-      const serverItem = findByUid(this._items, uid);
-      if (refreshed && serverItem?.status === 'completed') {
-        // Ambiguous write error but server shows completed — treat as success.
-        this._showUndo({
-          uid,
-          summary: item.summary,
-          expiresAt: Date.now() + UNDO_WINDOW_MS,
-        });
-        this._errorMessage = '';
-        this._announce = `Completed ${item.summary}. Undo available.`;
-        this._setBusy(uid, false);
-        return;
-      }
-      if (!refreshed) {
-        // Avoid a false completed UI when the authoritative refresh did not apply.
-        this._items = applyOptimisticStatus(this._items, uid, 'needs_action');
-        const activeAfter = this._activeItems();
-        this._loadState = activeAfter.length === 0 ? 'empty' : 'ready';
-      }
-      const msg =
-        err instanceof TodoAdapterError ? err.message : 'Could not complete the item.';
-      this._errorMessage = msg;
-      this._announce = msg;
-      this._setBusy(uid, false);
-    }
-  }
-
-  private _showUndo(undo: UndoState): void {
-    this._clearUndoTimer();
-    this._undo = undo;
-    this._undoTimer = setTimeout(() => {
-      this._undo = null;
-      this._undoTimer = null;
-    }, Math.max(0, undo.expiresAt - Date.now()));
-  }
-
-  private _clearUndoTimer(): void {
-    if (this._undoTimer) {
-      clearTimeout(this._undoTimer);
-      this._undoTimer = null;
-    }
-  }
-
-  private async _undoComplete(): Promise<void> {
-    const undo = this._undo;
-    if (
-      !undo ||
-      this._busyUids.includes(undo.uid) ||
-      this._loadState === 'offline' ||
-      this._loadState === 'loading' ||
-      this._importing ||
-      this.hass?.connection?.connected === false
-    ) {
-      return;
-    }
-    const hass = this.hass;
-    const entityId = this._entityId;
-    if (!hass || !entityId) return;
-
-    const savedUndo = undo;
-    this._setBusy(undo.uid, true);
-    this._clearUndoTimer();
-    this._undo = null;
-    const generation = this._generation;
-    this._pending = [
-      ...this._pending,
-      { uid: undo.uid, expectedStatus: 'needs_action', generation },
-    ];
-    this._items = applyOptimisticStatus(this._items, undo.uid, 'needs_action');
-
-    try {
-      await updateItemStatus(hass, entityId, undo.uid, 'needs_action');
-      if (this._isStaleOp(generation, entityId)) {
-        this._setBusy(undo.uid, false);
-        return;
-      }
-      this._announce = `Restored ${undo.summary}.`;
-      this._setBusy(undo.uid, false);
-      await this._refreshItems();
-    } catch (err) {
-      if (this._isStaleOp(generation, entityId)) {
-        this._setBusy(undo.uid, false);
-        return;
-      }
-      this._pending = this._pending.filter(
-        (p) => !(p.uid === undo.uid && p.generation === generation),
-      );
-      const refreshed = await this._refreshItems();
-      if (this._isStaleOp(generation, entityId)) {
-        this._setBusy(undo.uid, false);
-        return;
-      }
-      if (!refreshed) {
-        // Undo failed and we lack a server snapshot: keep the item completed locally.
-        this._items = applyOptimisticStatus(this._items, undo.uid, 'completed');
-        const activeAfter = this._activeItems();
-        this._loadState = activeAfter.length === 0 ? 'empty' : 'ready';
-      }
-      const msg =
-        err instanceof TodoAdapterError
-          ? err.message
-          : 'Could not undo. The item was not recreated.';
-      this._errorMessage = msg;
-      this._announce = msg;
-      // Restore Undo affordance so the user can retry if the item still exists.
-      if (!(err instanceof TodoAdapterError && /no longer on the list/i.test(err.message))) {
-        this._showUndo(savedUndo);
-      }
-      this._setBusy(undo.uid, false);
-    }
-  }
-
   private _title(): string {
-    return this._config?.title?.trim() || 'Shopping list';
+    return this._config?.title?.trim() || 'Add to list';
   }
 
   private _mutationsDisabled(): boolean {
+    // Require a successful silent snapshot (`ready`) so dedupe is not empty-by-accident.
     return (
       this._importing ||
-      this._loadState === 'loading' ||
-      this._loadState === 'idle' ||
-      this._loadState === 'offline' ||
-      this._loadState === 'unavailable' ||
-      this._loadState === 'unauthorized' ||
+      this._loadState !== 'ready' ||
       this._isDisconnected() ||
       !this._entityId ||
       !this._capabilities?.canCreate
@@ -732,14 +507,10 @@ export class HouseholdListsCard extends LitElement {
   }
 
   override render() {
-    const active = this._activeItems();
-    const canUpdate = this._capabilities?.canUpdate ?? false;
-
     return html`
       <div class="card" role="region" aria-label=${this._title()}>
         <div class="header">
           <h2>${this._title()}</h2>
-          <span class="count" aria-live="polite">${active.length} items</span>
         </div>
 
         ${this._renderBanner()}
@@ -768,18 +539,16 @@ export class HouseholdListsCard extends LitElement {
         </div>
 
         ${this._renderPreview()}
-        ${this._renderList(active, canUpdate)}
-        ${this._renderUndo()}
 
         <div class="sr-only" role="status" aria-live="polite">${this._announce}</div>
-        <span class="sr-only">Household Lists v${CARD_VERSION}</span>
+        <span class="sr-only">Household List Intake v${CARD_VERSION}</span>
       </div>
     `;
   }
 
   private _renderBanner() {
     if (this._loadState === 'loading') {
-      return html`<p class="status-banner" data-tone="info">Loading list…</p>`;
+      return html`<p class="status-banner" data-tone="info">Connecting to list…</p>`;
     }
     if (this._loadState === 'offline') {
       return html`<p class="status-banner" data-tone="warn">${this._errorMessage}</p>`;
@@ -798,11 +567,6 @@ export class HouseholdListsCard extends LitElement {
       return html`<p class="status-banner" data-tone="warn" role="status">
         Added ${this._importProgress.confirmed}; ${this._importProgress.failed.length} remaining for
         retry.
-      </p>`;
-    }
-    if (this._missingUids) {
-      return html`<p class="status-banner" data-tone="warn" role="status">
-        Some items lack a backend identifier (uid), so they cannot be checked off from this card.
       </p>`;
     }
     return nothing;
@@ -851,59 +615,10 @@ export class HouseholdListsCard extends LitElement {
       </div>
     `;
   }
-
-  private _renderList(active: TodoItem[], canUpdate: boolean) {
-    if (this._loadState === 'loading') return nothing;
-    if (
-      this._loadState === 'unavailable' ||
-      this._loadState === 'unauthorized' ||
-      this._loadState === 'error'
-    ) {
-      return nothing;
-    }
-    if (active.length === 0) {
-      return html`<p class="empty">List is empty. Paste groceries above to get started.</p>`;
-    }
-    return html`
-      <ul class="item-list" aria-label="Active shopping items">
-        ${repeat(
-          active,
-          (item, index) => itemKey(item, index),
-          (item) => html`
-            <li>
-              <button
-                class="item-row"
-                type="button"
-                ?disabled=${!canUpdate ||
-                !item.uid ||
-                this._busyUids.includes(item.uid) ||
-                this._loadState === 'offline'}
-                aria-label=${`Mark ${item.summary} complete`}
-                @click=${() => void this._completeItem(item)}
-              >
-                <span class="check" aria-hidden="true"></span>
-                <span class="item-text">${item.summary}</span>
-              </button>
-            </li>
-          `,
-        )}
-      </ul>
-    `;
-  }
-
-  private _renderUndo() {
-    if (!this._undo) return nothing;
-    return html`
-      <div class="undo-bar" role="status">
-        <span>Completed “${this._undo.summary}”</span>
-        <button type="button" @click=${() => void this._undoComplete()}>Undo</button>
-      </div>
-    `;
-  }
 }
 
 declare global {
   interface HTMLElementTagNameMap {
-    'household-lists-card': HouseholdListsCard;
+    'household-list-intake-card': HouseholdListIntakeCard;
   }
 }

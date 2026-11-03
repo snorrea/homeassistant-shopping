@@ -32,7 +32,7 @@ Implement the complete and bounded MVP described by `openspec/changes/build-hous
 - All specified mandatory scenarios implemented.
 - `openspec validate build-household-lists-mvp --strict` passes, or document an exact CLI version-compatible equivalent.
 - `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e` pass (tests may use mocks; list any unavailable infrastructure honestly).
-- Build output `dist/household-lists-card.js` exists, is browser-loadable as an ES module and has no external runtime dependency.
+- Build output `dist/household-list-intake-card.js` exists, is browser-loadable as an ES module and has no external runtime dependency.
 - Deployment README, rollback instructions, release version, sample YAML and screenshot/demo are available.
 - Agent has not falsely claimed an actual Raspberry Pi test or actual iPhone test.
 

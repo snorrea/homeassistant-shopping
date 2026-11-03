@@ -1,6 +1,7 @@
-# OPTIONAL — create this manually in Home Assistant only if you want completed
-# items removed overnight. The card never enables this automatically.
-# Undo will fail for items already removed by this automation.
+# RECOMMENDED when completed items stay visible in the card — create this
+# manually in Home Assistant to clear finished groceries on a schedule.
+# The card never enables this automatically. Undo / uncheck will fail for
+# items already removed by this automation.
 alias: Household Lists — remove completed shopping items
 description: Opt-in nightly cleanup for completed to-do items
 triggers:

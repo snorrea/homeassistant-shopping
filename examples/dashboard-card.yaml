@@ -1,5 +1,10 @@
-# Sample Lovelace card configuration for Household Lists
-type: custom:household-lists-card
+# Companion layout: native list + intake card on the same view.
+#
+# 1) Native Home Assistant shopping / to-do list (view, check off, remove completed):
+# type: todo-list
+# entity: todo.shopping_list
+#
+# 2) This intake companion (bulk paste only):
+type: custom:household-list-intake-card
 entity: todo.shopping_list
-title: Shopping
-hide_completed: true
+title: Add to list

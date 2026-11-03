@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { HouseholdListsCard } from '../../src/household-lists-card.js';
+import { HouseholdListIntakeCard } from '../../src/household-list-intake-card.js';
 import { ELEMENT_NAME } from '../../src/types.js';
 import { createBackend, createFakeHass } from '../helpers/fake-hass.js';
 import '../../src/index.js';
@@ -10,11 +10,11 @@ async function settle(ms = 0): Promise<void> {
   await new Promise((r) => setTimeout(r, ms));
 }
 
-describe('card mandatory behaviors', () => {
-  let card: HouseholdListsCard;
+describe('intake card mandatory behaviors', () => {
+  let card: HouseholdListIntakeCard;
 
   beforeEach(() => {
-    card = document.createElement(ELEMENT_NAME) as HouseholdListsCard;
+    card = document.createElement(ELEMENT_NAME) as HouseholdListIntakeCard;
     document.body.appendChild(card);
   });
 
@@ -22,19 +22,49 @@ describe('card mandatory behaviors', () => {
     card.remove();
   });
 
-  async function mount(backend = createBackend([
-    { uid: '1', summary: 'Milk', status: 'needs_action' },
-    { uid: '2', summary: 'Milk', status: 'needs_action' },
-  ])) {
+  async function mount(
+    backend = createBackend([{ uid: '1', summary: 'Milk', status: 'needs_action' }]),
+  ) {
     const hass = createFakeHass(ENTITY, backend);
-    card.setConfig({ entity: ENTITY, title: 'Shopping' });
+    card.setConfig({ entity: ENTITY, title: 'Add to list' });
     card.hass = hass;
     await settle();
     await card.updateComplete;
     return { backend, hass };
   }
 
-  it('completes only the selected duplicate-summary item by uid and never removes', async () => {
+  it('does not render list rows for existing items', async () => {
+    await mount(
+      createBackend([
+        { uid: '1', summary: 'Milk', status: 'needs_action' },
+        { uid: '2', summary: 'Eggs', status: 'completed' },
+      ]),
+    );
+    expect(card.shadowRoot!.querySelectorAll('.item-row')).toHaveLength(0);
+    expect(card.shadowRoot!.querySelector('[aria-label="More options"]')).toBeNull();
+    expect(card.shadowRoot!.querySelector('#hl-draft')).toBeTruthy();
+  });
+
+  it('disables add when silent list snapshot fails', async () => {
+    const backend = createBackend([{ uid: '1', summary: 'Milk', status: 'needs_action' }]);
+    backend.rejectSubscribe = true;
+    backend.rejectListWs = true;
+    backend.denyReads = true;
+    const hass = createFakeHass(ENTITY, backend);
+    card.setConfig({ entity: ENTITY });
+    card.hass = hass;
+    await settle(20);
+    await card.updateComplete;
+
+    const draft = card.shadowRoot!.querySelector('#hl-draft') as HTMLTextAreaElement;
+    draft.value = 'Bread';
+    draft.dispatchEvent(new Event('input'));
+    await card.updateComplete;
+    const add = card.shadowRoot!.querySelector('button.primary') as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+  });
+
+  it('imports items via add_item and never removes completed', async () => {
     const { backend, hass } = await mount();
     const services: string[] = [];
     const original = hass.callService.bind(hass);
@@ -43,64 +73,54 @@ describe('card mandatory behaviors', () => {
       return original(...args);
     };
 
-    const buttons = card.shadowRoot!.querySelectorAll('.item-row');
-    expect(buttons).toHaveLength(2);
-    (buttons[1] as HTMLButtonElement).click();
-    await settle(10);
+    const draft = card.shadowRoot!.querySelector('#hl-draft') as HTMLTextAreaElement;
+    draft.value = 'Bread\nButter';
+    draft.dispatchEvent(new Event('input'));
     await card.updateComplete;
-
-    expect(backend.items.find((i) => i.uid === '1')?.status).toBe('needs_action');
-    expect(backend.items.find((i) => i.uid === '2')?.status).toBe('completed');
-    expect(services).toContain('update_item');
-    expect(services).not.toContain('remove_completed_items');
-    expect(services).not.toContain('remove_item');
-  });
-
-  it('restores item and shows error when completion fails', async () => {
-    const backend = createBackend([{ uid: '1', summary: 'Eggs', status: 'needs_action' }]);
-    backend.failNextUpdate = true;
-    const hass = createFakeHass(ENTITY, backend);
-    card.setConfig({ entity: ENTITY });
-    card.hass = hass;
+    (card.shadowRoot!.querySelector('button.primary') as HTMLButtonElement).click();
     await settle();
-
-    (card.shadowRoot!.querySelector('.item-row') as HTMLButtonElement).click();
+    await card.updateComplete;
+    (card.shadowRoot!.querySelector('.preview button.primary') as HTMLButtonElement).click();
     await settle(20);
     await card.updateComplete;
 
-    expect(backend.items[0]?.status).toBe('needs_action');
-    expect(card.shadowRoot!.textContent).toMatch(/network failure|Could not complete|Failed/i);
-    expect(card.shadowRoot!.querySelectorAll('.item-row')).toHaveLength(1);
+    expect(backend.items.some((i) => i.summary === 'Bread')).toBe(true);
+    expect(backend.items.some((i) => i.summary === 'Butter')).toBe(true);
+    expect(services).toContain('add_item');
+    expect(services).not.toContain('remove_completed_items');
+    expect(services).not.toContain('update_item');
   });
 
-  it('supports Undo after completion', async () => {
-    const { backend } = await mount(
-      createBackend([{ uid: '1', summary: 'Bread', status: 'needs_action' }]),
-    );
-    (card.shadowRoot!.querySelector('.item-row') as HTMLButtonElement).click();
-    await settle(10);
-    await card.updateComplete;
-    expect(backend.items[0]?.status).toBe('completed');
-
-    const undo = card.shadowRoot!.querySelector('.undo-bar button') as HTMLButtonElement;
-    expect(undo).toBeTruthy();
-    undo.click();
-    await settle(10);
-    await card.updateComplete;
-    expect(backend.items[0]?.status).toBe('needs_action');
-    expect(card.shadowRoot!.textContent).toContain('Bread');
-  });
-
-  it('renders untrusted item text without HTML execution', async () => {
+  it('dedupes against incomplete only (completed can buy again)', async () => {
     await mount(
       createBackend([
-        {
-          uid: '1',
-          summary: '<img src=x onerror=alert(1)>',
-          status: 'needs_action',
-        },
+        { uid: '1', summary: 'Milk', status: 'completed' },
+        { uid: '2', summary: 'Eggs', status: 'needs_action' },
       ]),
     );
+    const draft = card.shadowRoot!.querySelector('#hl-draft') as HTMLTextAreaElement;
+    draft.value = 'Milk\nEggs';
+    draft.dispatchEvent(new Event('input'));
+    await card.updateComplete;
+    (card.shadowRoot!.querySelector('button.primary') as HTMLButtonElement).click();
+    await settle();
+    await card.updateComplete;
+
+    const preview = card.shadowRoot!.querySelector('.preview');
+    expect(preview).toBeTruthy();
+    expect(preview!.textContent).toMatch(/Milk/);
+    expect(preview!.textContent).toMatch(/duplicates skipped/i);
+  });
+
+  it('renders untrusted preview text without HTML execution', async () => {
+    await mount();
+    const draft = card.shadowRoot!.querySelector('#hl-draft') as HTMLTextAreaElement;
+    draft.value = '<img src=x onerror=alert(1)>\nEggs';
+    draft.dispatchEvent(new Event('input'));
+    await card.updateComplete;
+    (card.shadowRoot!.querySelector('button.primary') as HTMLButtonElement).click();
+    await settle();
+    await card.updateComplete;
     expect(card.shadowRoot!.querySelector('img')).toBeNull();
     expect(card.shadowRoot!.textContent).toContain('<img src=x onerror=alert(1)>');
   });
