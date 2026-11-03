@@ -25,7 +25,7 @@ Your web component must implement:
 - `getCardSize()` and optionally `getGridOptions()` for dashboard placement.
 - lifecycle cleanup in `disconnectedCallback` and reconfiguration cleanup in `setConfig`.
 
-The card is a normal JS module registered with `customElements.define('household-lists-card', ...)`. Reference it as `type: custom:household-lists-card` and provide the configured `entity`.
+The intake card is a normal JS module registered with `customElements.define('household-list-intake-card', ...)`. Reference it as `type: custom:household-list-intake-card` and provide the configured `entity`. Pair it with a native to-do list card for viewing and check-off.
 
 Do not import Home Assistant internal Lit modules from hard-coded `/frontend_latest` URLs; bundle a compatible version of Lit locally. Use CSS variables for themes.
 
@@ -50,7 +50,7 @@ await hass.callService('todo', 'update_item',
   { item: itemUid, status: 'needs_action' }, { entity_id: entityId });
 ```
 
-Use the selected item's UID if present, not merely its text name (duplicates can exist). The `todo.get_items` response uses an object keyed by entity id containing an `items` array of `{summary, uid, status, due?, description?}`. When using HA `callService` with a service that returns data, the `returnResponse` frontend argument is relevant; verify its exact signature in the installed HA version.
+Use the selected item's UID if present, not merely its text name (duplicates can exist). The `todo.get_items` response uses an object keyed by entity id containing an `items` array of `{summary, uid, status, due?, description?}`. **Always pass `status: ['needs_action', 'completed']`** — omitting `status` defaults to incomplete items only and will drop completed rows after refresh. When using HA `callService` with a service that returns data, the `returnResponse` frontend argument is relevant; verify its exact signature in the installed HA version.
 
 ## 4. Item WebSocket subscription
 

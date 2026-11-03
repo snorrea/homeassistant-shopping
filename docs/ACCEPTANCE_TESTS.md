@@ -14,7 +14,7 @@ npm run build
 npm run test:e2e
 ```
 
-Also verify the bundle can load as an ES module inside a **mocked** Home Assistant dashboard, has no external network requests and registers `household-lists-card`. Build pipeline must fail on any failed mandatory gate, and should run on GitHub pull requests.
+Also verify the bundle can load as an ES module inside a **mocked** Home Assistant dashboard, has no external network requests and registers `household-list-intake-card`. Build pipeline must fail on any failed mandatory gate, and should run on GitHub pull requests.
 
 ### Parser examples that must be automated
 

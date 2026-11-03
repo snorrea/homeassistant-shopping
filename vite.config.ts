@@ -6,7 +6,7 @@ export default defineConfig({
     lib: {
       entry: resolve(__dirname, 'src/index.ts'),
       formats: ['es'],
-      fileName: () => 'household-lists-card.js',
+      fileName: () => 'household-list-intake-card.js',
     },
     outDir: 'dist',
     emptyOutDir: true,

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Household Lists mock host</title>
+    <title>Household List Intake mock host</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -41,7 +41,7 @@
   <body>
     <div id="mount"></div>
     <script type="module">
-      import '/household-lists-card.js';
+      import '/household-list-intake-card.js';
 
       const params = new URLSearchParams(location.search);
       if (params.get('theme') === 'dark') document.body.classList.add('dark');
@@ -52,9 +52,6 @@
         { uid: '2', summary: 'Eggs', status: 'needs_action' },
       ];
       if (params.get('empty') === '1') items = [];
-      if (params.get('offline') === '1') {
-        /* handled below */
-      }
 
       const subscribers = [];
       const emit = () => {
@@ -101,27 +98,16 @@
             emit();
             return;
           }
-          if (service === 'update_item') {
-            const item = items.find((i) => i.uid === data.item);
-            if (!item) throw new Error('not found');
-            item.status = data.status;
-            hass.states[entityId].state = String(
-              items.filter((i) => i.status !== 'completed').length,
-            );
-            emit();
-            return;
-          }
-          if (service === 'remove_completed_items') {
-            throw new Error('must not be called by card');
+          if (service === 'update_item' || service === 'remove_completed_items') {
+            throw new Error('intake card must not call ' + service);
           }
         },
       };
 
-      const card = document.createElement('household-lists-card');
+      const card = document.createElement('household-list-intake-card');
       card.setConfig({
         entity: entityId,
-        title: 'Shopping',
-        hide_completed: true,
+        title: 'Add to list',
       });
       card.hass = hass;
       document.getElementById('mount').appendChild(card);

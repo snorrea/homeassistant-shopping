@@ -1,21 +1,21 @@
-# Household Lists — OpenSpec-driven MVP
+# Household List Intake
 
-Custom Home Assistant Lovelace card for shared shopping lists backed by a native `todo` entity. Paste multiline groceries, complete items with Undo, and sync live through Home Assistant.
+Custom Home Assistant Lovelace **intake companion**: bulk-paste groceries into a native `todo` entity. Use Home Assistant’s built-in shopping / to-do list card for viewing, check-off, and remove completed.
 
-Build artifact: `dist/household-lists-card.js` (see `docs/BUILD_STATUS.md` and `docs/DEPLOYMENT_HOME_ASSISTANT_OS.md`).
+Build artifact: `dist/household-list-intake-card.js` (see `docs/BUILD_STATUS.md` and `docs/DEPLOYMENT_HOME_ASSISTANT_OS.md`).
 
 ## Product in one sentence
 
-Paste a multi-line grocery list from ChatGPT or a website into a beautiful, reliable, shared Home Assistant list; tap to complete items, with Undo and optional nightly cleanup.
+Paste a multi-line grocery list into Home Assistant; manage the list with the native to-do UI beside this card.
 
 ## Ground rules
 
-- **Backend:** existing Home Assistant `todo` entity, initially `todo.shopping_list` if it exists on the target server. No independent database or server.
-- **Frontend:** standalone, bundled TypeScript custom dashboard card, preferably Lit, registered as `custom:household-lists-card`.
-- **Local-first:** all data goes through the authenticated Home Assistant frontend (`hass`) API. No third-party service, AI inference, or browser-to-cloud traffic.
-- **Devices:** Home Assistant Companion app on two iPhones, Safari and desktop browser.
-- **Delivery:** versioned single-file production JavaScript artifact and manual installation into `/config/www/`.
-- **No unattended deployment:** agent builds and tests locally; the human explicitly installs and accepts the release.
+- **Backend:** existing Home Assistant `todo` entity (e.g. `todo.shopping_list`). No independent database or server.
+- **Frontend:** standalone bundled TypeScript Lit card, `custom:household-list-intake-card`, placed next to the native list card.
+- **Local-first:** authenticated Home Assistant frontend (`hass`) APIs only.
+- **Devices:** Companion app on two iPhones, Safari and desktop.
+- **Delivery:** single-file JS into `/config/www/`; human installs and accepts.
+- **No unattended deployment:** agent builds/tests locally only.
 
 ## Repository contents
 

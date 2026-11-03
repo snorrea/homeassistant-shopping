@@ -24,7 +24,7 @@ Services used via `hass.callService`:
 
 - `todo.add_item` `{ item: summary }` + `entity_id`
 - `todo.update_item` `{ item: uid, status }` + `entity_id`
-- `todo.get_items` (fallback read, `returnResponse: true`)
+- `todo.get_items` (fallback read, `returnResponse: true`, always with `status: [needs_action, completed]` — HA defaults to incomplete-only)
 - `todo.remove_completed_items` — **documentation only**; never invoked by the card
 
 ## Product assumptions

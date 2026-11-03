@@ -20,9 +20,20 @@ export function isActive(item: TodoItem): boolean {
   return item.status !== 'completed';
 }
 
-export function filterActive(items: TodoItem[], hideCompleted = true): TodoItem[] {
-  if (!hideCompleted) return [...items];
-  return items.filter(isActive);
+/** Incomplete first, then completed; preserve relative order within each group. */
+export function orderVisible(items: TodoItem[]): TodoItem[] {
+  const incomplete: TodoItem[] = [];
+  const completed: TodoItem[] = [];
+  for (const item of items) {
+    if (item.status === 'completed') completed.push(item);
+    else incomplete.push(item);
+  }
+  return [...incomplete, ...completed];
+}
+
+export function filterActive(items: TodoItem[], hideCompleted = false): TodoItem[] {
+  const filtered = hideCompleted ? items.filter(isActive) : [...items];
+  return orderVisible(filtered);
 }
 
 /**

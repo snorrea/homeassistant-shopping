@@ -25,7 +25,6 @@ export interface HouseholdListsCardConfig {
   type?: string;
   entity: string;
   title?: string;
-  hide_completed?: boolean;
 }
 
 export interface HassEntity {
@@ -78,17 +77,10 @@ export type CardLoadState =
   | 'idle'
   | 'loading'
   | 'ready'
-  | 'empty'
   | 'error'
   | 'offline'
   | 'unavailable'
   | 'unauthorized';
-
-export interface UndoState {
-  uid: string;
-  summary: string;
-  expiresAt: number;
-}
 
 export interface ImportProgress {
   current: number;
@@ -98,9 +90,8 @@ export interface ImportProgress {
   remaining: string[];
 }
 
-export const CARD_VERSION = '0.1.0';
-export const ELEMENT_NAME = 'household-lists-card';
-export const UNDO_WINDOW_MS = 10_000;
+export const CARD_VERSION = '0.3.0';
+export const ELEMENT_NAME = 'household-list-intake-card';
 export const MAX_IMPORT_ITEMS = 100;
 export const MAX_PASTE_CHARS = 20_000;
 export const MAX_ITEM_CHARS = 200;

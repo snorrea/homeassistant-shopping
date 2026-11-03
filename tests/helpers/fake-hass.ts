@@ -5,6 +5,7 @@ export interface FakeTodoBackend {
   items: TodoItem[];
   failNextAdd?: boolean;
   failNextUpdate?: boolean;
+  failNextRemoveCompleted?: boolean;
   denyWrites?: boolean;
   denyReads?: boolean;
   rejectSubscribe?: boolean;
@@ -111,7 +112,15 @@ export function createFakeHass(
         deny('not allowed');
       }
       if (service === 'get_items') {
-        const payload = { [entityId]: { items: backend.items.map((i) => ({ ...i })) } };
+        // Mirror HA: status omitted → needs_action only; otherwise filter by list.
+        const rawStatus = data.status;
+        const statuses: string[] = Array.isArray(rawStatus)
+          ? rawStatus.map(String)
+          : rawStatus != null
+            ? [String(rawStatus)]
+            : ['needs_action'];
+        const filtered = backend.items.filter((i) => statuses.includes(i.status));
+        const payload = { [entityId]: { items: filtered.map((i) => ({ ...i })) } };
         return returnResponse ? payload : undefined;
       }
       if (service === 'add_item') {
@@ -148,7 +157,14 @@ export function createFakeHass(
         return undefined;
       }
       if (service === 'remove_completed_items') {
-        throw new Error('card must never call remove_completed_items');
+        if (backend.failNextRemoveCompleted) {
+          backend.failNextRemoveCompleted = false;
+          throw new Error('network failure');
+        }
+        if (backend.denyWrites) deny('not allowed');
+        backend.items = backend.items.filter((i) => i.status !== 'completed');
+        emit();
+        return undefined;
       }
       throw new Error(`unknown service ${service}`);
     },

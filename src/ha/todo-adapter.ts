@@ -140,15 +140,19 @@ function normalizeItems(raw: unknown): TodoItem[] {
     .filter((item): item is TodoItem => item !== null);
 }
 
+/** Explicit statuses — HA defaults `todo.get_items` to needs_action-only. */
+export const GET_ITEMS_STATUSES = ['needs_action', 'completed'] as const;
+
 async function listItemsViaService(
   hass: HomeAssistant,
   entityId: string,
 ): Promise<TodoItem[]> {
   // HA signature: (domain, service, data?, target?, notifyOnError?, returnResponse?)
+  // Always request both statuses; omitting `status` returns incomplete items only.
   const response = (await hass.callService(
     'todo',
     'get_items',
-    {},
+    { status: [...GET_ITEMS_STATUSES] },
     { entity_id: entityId },
     false,
     true,
@@ -297,6 +301,32 @@ export async function updateItemStatus(
       throw new TodoAdapterError(
         'That item is no longer on the list. It was not recreated.',
         'mutation_failed',
+      );
+    }
+    throw new TodoAdapterError(info.message, 'mutation_failed');
+  }
+}
+
+/** Explicit user action only — never call from check-off. */
+export async function removeCompletedItems(
+  hass: HomeAssistant,
+  entityId: string,
+): Promise<void> {
+  const caps = detectCapabilities(hass, entityId);
+  if (!caps.canDelete) {
+    throw new TodoAdapterError(
+      'This list does not support removing completed items.',
+      'unsupported',
+    );
+  }
+  try {
+    await hass.callService('todo', 'remove_completed_items', {}, { entity_id: entityId });
+  } catch (err) {
+    const info = extractHaError(err);
+    if (isUnauthorized(info)) {
+      throw new TodoAdapterError(
+        'You do not have permission to remove completed items.',
+        'unauthorized',
       );
     }
     throw new TodoAdapterError(info.message, 'mutation_failed');

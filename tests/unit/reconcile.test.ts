@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyOptimisticStatus,
   filterActive,
+  orderVisible,
   reconcileSnapshot,
 } from '../../src/domain/reconcile.js';
 import type { TodoItem } from '../../src/types.js';
@@ -40,13 +41,33 @@ describe('reconcileSnapshot', () => {
   });
 });
 
-describe('filterActive / optimistic helpers', () => {
+describe('filterActive / orderVisible / optimistic helpers', () => {
+  it('shows completed by default when hide_completed is omitted/false', () => {
+    const list = items([
+      ['1', 'Milk', 'needs_action'],
+      ['2', 'Eggs', 'completed'],
+    ]);
+    expect(filterActive(list).map((i) => i.uid)).toEqual(['1', '2']);
+    expect(filterActive(list, false).map((i) => i.uid)).toEqual(['1', '2']);
+  });
+
   it('hides completed when hide_completed is true', () => {
     const list = items([
       ['1', 'Milk', 'needs_action'],
       ['2', 'Eggs', 'completed'],
     ]);
     expect(filterActive(list, true).map((i) => i.uid)).toEqual(['1']);
+  });
+
+  it('orders incomplete before completed while preserving group order', () => {
+    const list = items([
+      ['1', 'DoneA', 'completed'],
+      ['2', 'Milk', 'needs_action'],
+      ['3', 'DoneB', 'completed'],
+      ['4', 'Eggs', 'needs_action'],
+    ]);
+    expect(orderVisible(list).map((i) => i.uid)).toEqual(['2', '4', '1', '3']);
+    expect(filterActive(list, false).map((i) => i.uid)).toEqual(['2', '4', '1', '3']);
   });
 
   it('applyOptimisticStatus updates by uid only', () => {
