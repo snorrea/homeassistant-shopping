@@ -1,0 +1,14 @@
+{
+  "input": "fixtures/chatgpt-groceries.md",
+  "expectedItems": [
+    "2 tins chopped tomatoes",
+    "Red onions",
+    "Garlic",
+    "Olive oil",
+    "400 g chickpeas",
+    "Crème fraîche",
+    "Oats, rolled",
+    "Lemons"
+  ],
+  "notes": "Headings are ignored, list markers stripped, quantities and commas preserved. This is a contract fixture for agent-created unit tests, not an implementation artifact."
+}

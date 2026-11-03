@@ -1,0 +1,5 @@
+# Sample Lovelace card configuration for Household Lists
+type: custom:household-lists-card
+entity: todo.shopping_list
+title: Shopping
+hide_completed: true

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Household Lists mock host</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --primary-text-color: #1b1b1b;
+        --secondary-text-color: #5f6368;
+        --primary-color: #03a9f4;
+        --card-background-color: #fff;
+        --secondary-background-color: #f5f5f5;
+        --divider-color: #dadce0;
+        --error-color: #db4437;
+        --success-color: #0f9d58;
+        --text-primary-color: #fff;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+      }
+      body.dark {
+        --primary-text-color: #e8eaed;
+        --secondary-text-color: #9aa0a6;
+        --card-background-color: #202124;
+        --secondary-background-color: #303134;
+        --divider-color: #5f6368;
+        background: #121212;
+        color: var(--primary-text-color);
+      }
+      body {
+        margin: 0;
+        padding: 1rem;
+        background: #f0f2f5;
+      }
+      #mount {
+        max-width: 420px;
+        margin: 0 auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="mount"></div>
+    <script type="module">
+      import '/household-lists-card.js';
+
+      const params = new URLSearchParams(location.search);
+      if (params.get('theme') === 'dark') document.body.classList.add('dark');
+
+      const entityId = 'todo.shopping_list';
+      let items = [
+        { uid: '1', summary: 'Milk', status: 'needs_action' },
+        { uid: '2', summary: 'Eggs', status: 'needs_action' },
+      ];
+      if (params.get('empty') === '1') items = [];
+      if (params.get('offline') === '1') {
+        /* handled below */
+      }
+
+      const subscribers = [];
+      const emit = () => {
+        for (const cb of subscribers) cb({ items: items.map((i) => ({ ...i })) });
+      };
+
+      let uid = 10;
+      const failAdd = params.get('failAdd') === '1';
+      let addAttempts = 0;
+
+      const hass = {
+        states: {
+          [entityId]: {
+            entity_id: entityId,
+            state: String(items.filter((i) => i.status !== 'completed').length),
+            attributes: { friendly_name: 'Shopping', supported_features: 7 },
+          },
+        },
+        connection: {
+          connected: params.get('offline') !== '1',
+          subscribeMessage: async (cb) => {
+            subscribers.push(cb);
+            cb({ items: items.map((i) => ({ ...i })) });
+            return () => {
+              const idx = subscribers.indexOf(cb);
+              if (idx >= 0) subscribers.splice(idx, 1);
+            };
+          },
+        },
+        callWS: async () => ({ items: items.map((i) => ({ ...i })) }),
+        callService: async (domain, service, data = {}) => {
+          if (domain !== 'todo') throw new Error('bad domain');
+          if (service === 'add_item') {
+            addAttempts += 1;
+            if (failAdd && addAttempts >= 2) throw new Error('network failure');
+            items.push({
+              uid: String(++uid),
+              summary: String(data.item),
+              status: 'needs_action',
+            });
+            hass.states[entityId].state = String(
+              items.filter((i) => i.status !== 'completed').length,
+            );
+            emit();
+            return;
+          }
+          if (service === 'update_item') {
+            const item = items.find((i) => i.uid === data.item);
+            if (!item) throw new Error('not found');
+            item.status = data.status;
+            hass.states[entityId].state = String(
+              items.filter((i) => i.status !== 'completed').length,
+            );
+            emit();
+            return;
+          }
+          if (service === 'remove_completed_items') {
+            throw new Error('must not be called by card');
+          }
+        },
+      };
+
+      const card = document.createElement('household-lists-card');
+      card.setConfig({
+        entity: entityId,
+        title: 'Shopping',
+        hide_completed: true,
+      });
+      card.hass = hass;
+      document.getElementById('mount').appendChild(card);
+      window.__mockHass = hass;
+      window.__getItems = () => items;
+    </script>
+  </body>
+</html>
