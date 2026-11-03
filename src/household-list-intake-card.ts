@@ -1,4 +1,4 @@
-import { LitElement, html, nothing, render, type TemplateResult } from 'lit';
+import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { cardTitle, normalizeCardConfig, stubCardConfig } from './domain/card-config.js';
 import { planIntake, toIntakePreview, type IntakePreview } from './domain/intake-plan.js';
@@ -26,6 +26,7 @@ import {
   type ImportProgress,
   type TodoItem,
 } from './types.js';
+import { PreviewPortal } from './ui/preview-portal.js';
 import { cardStyles } from './ui/styles.js';
 import {
   addedCountMessage,
@@ -59,8 +60,7 @@ export class HouseholdListIntakeCard extends LitElement {
   private _lastEntityState: string | null = null;
   private _visibilityHandler = () => void this._onVisibility();
   private _connected = false;
-  /** Body host so the import prompt is not clipped by the section grid cell. */
-  private _previewHost?: HTMLDivElement;
+  private _previewPortal = new PreviewPortal(cardStyles, () => this._cancelPreview());
 
   static getStubConfig(): HouseholdListIntakeCardConfig {
     return stubCardConfig();
@@ -96,7 +96,7 @@ export class HouseholdListIntakeCard extends LitElement {
     this._connected = false;
     document.removeEventListener('visibilitychange', this._visibilityHandler);
     this._teardownSubscription();
-    this._closePreviewPortal();
+    this._previewPortal.close();
   }
 
   private _feedback(message: string, asError = true): void {
@@ -266,7 +266,8 @@ export class HouseholdListIntakeCard extends LitElement {
       });
     }
     this._syncDraftDom();
-    this._syncPreviewPortal();
+    if (this._preview) this._previewPortal.show(this._previewTemplate());
+    else this._previewPortal.close();
   }
 
   private _plan(allowDuplicates = false) {
@@ -472,11 +473,11 @@ export class HouseholdListIntakeCard extends LitElement {
       <div
         class="preview-layer"
         @click=${() => this._cancelPreview()}
-        @keydown=${(event: KeyboardEvent) => this._onPreviewKeydown(event)}
       >
         <div
           class="preview"
           role="dialog"
+          tabindex="-1"
           aria-modal="true"
           aria-label="Import preview"
           @click=${(event: Event) => event.stopPropagation()}
@@ -520,41 +521,6 @@ export class HouseholdListIntakeCard extends LitElement {
     `;
   }
 
-  private _onPreviewKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') this._cancelPreview();
-  }
-
-  private _syncPreviewPortal(): void {
-    if (!this._preview) {
-      this._closePreviewPortal();
-      return;
-    }
-    if (!this._previewHost) {
-      const host = document.createElement('div');
-      host.setAttribute('data-hl-intake-preview', '');
-      const root = host.attachShadow({ mode: 'open' });
-      const sheet = cardStyles.styleSheet;
-      if (sheet) {
-        root.adoptedStyleSheets = [sheet];
-      } else {
-        const style = document.createElement('style');
-        style.textContent = cardStyles.cssText;
-        root.appendChild(style);
-      }
-      document.body.appendChild(host);
-      this._previewHost = host;
-    }
-    render(this._previewTemplate(), this._previewHost.shadowRoot!);
-  }
-
-  private _closePreviewPortal(): void {
-    const host = this._previewHost;
-    if (!host) return;
-    const root = host.shadowRoot;
-    if (root) render(nothing, root);
-    host.remove();
-    this._previewHost = undefined;
-  }
 }
 
 declare global {
