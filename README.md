@@ -1,62 +1,102 @@
 # Household List Intake
 
-Custom Home Assistant Lovelace **intake companion**: bulk-paste groceries into a native `todo` entity. Use Home Assistant’s built-in shopping / to-do list card for viewing, check-off, and remove completed.
+[![CI](https://github.com/snorrea/homeassistant-shopping/actions/workflows/ci.yml/badge.svg)](https://github.com/snorrea/homeassistant-shopping/actions/workflows/ci.yml)
 
-Build artifact: `dist/household-list-intake-card.js` (see `docs/BUILD_STATUS.md` and `docs/DEPLOYMENT_HOME_ASSISTANT_OS.md`).
+A Lovelace **companion card** for bulk-pasting groceries into a Home Assistant `todo` entity.
 
-## Product in one sentence
+Use it next to the **native Shopping / To-do list** card. This card adds items; the native card shows them, checks them off, and clears completed entries.
 
-Paste a multi-line grocery list into Home Assistant; manage the list with the native to-do UI beside this card.
+![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.11+-41BDF5?logo=home-assistant&logoColor=white)
+![License](https://img.shields.io/badge/license-see%20repo-lightgrey)
 
-## Ground rules
+## Features
 
-- **Backend:** existing Home Assistant `todo` entity (e.g. `todo.shopping_list`). No independent database or server.
-- **Frontend:** standalone bundled TypeScript Lit card, `custom:household-list-intake-card`, placed next to the native list card.
-- **Local-first:** authenticated Home Assistant frontend (`hass`) APIs only.
-- **Devices:** Companion app on two iPhones, Safari and desktop.
-- **Delivery:** single-file JS into `/config/www/`; human installs and accepts.
-- **No unattended deployment:** agent builds/tests locally only.
+- Paste a multi-line list (ChatGPT, recipes, notes) in one go
+- Preview before import, with duplicate detection against **incomplete** items
+- Optional “Allow duplicates” when you really want another `Milk`
+- Progress feedback while items are added
+- Single self-contained JS module — no CDN, no cloud, no custom integration
+- Works with the authenticated `hass` object only (local / Companion remote access)
 
-## Repository contents
+## Installation
 
-| File | Why it exists |
-| --- | --- |
-| `AGENTS.md` | Binding engineering instructions for coding agents |
-| `openspec/config.yaml` | Spec-driven workflow context |
-| `openspec/changes/build-household-lists-mvp/proposal.md` | Goal, scope and exclusions |
-| `openspec/changes/build-household-lists-mvp/specs/*/spec.md` | Verifiable behavioral requirements |
-| `openspec/changes/build-household-lists-mvp/design.md` | Architecture, HA API contracts, decisions |
-| `openspec/changes/build-household-lists-mvp/tasks.md` | Ordered implementation and verification backlog |
-| `docs/HA_ARCHITECTURE.md` | Home Assistant concepts and API reference for the agent |
-| `docs/DEPLOYMENT_HOME_ASSISTANT_OS.md` | Raspberry Pi deployment and rollback guide |
-| `docs/ACCEPTANCE_TESTS.md` | Human and automated acceptance matrix |
-| `docs/CURSOR_LOOP.md` | Cursor `/loop` prompt and safe exit criteria |
-| `fixtures/` | Representative bulk-paste content and expected parsing |
+### Manual
 
-## Set up on your Mac
+1. Build from source (`npm ci && npm run build`) and take `dist/household-list-intake-card.js` (or grab a release asset when one is published).
+2. Copy the file to Home Assistant:
 
-Install OpenSpec following <https://github.com/Fission-AI/OpenSpec> (standalone or `npm install -g @fission-ai/openspec@latest` on Node >= 22.12).
+   ```text
+   /config/www/household-list-intake-card.js
+   ```
 
-1. Unzip this package, open its folder in Cursor, and initialize Git (`git init`).
-2. Run `openspec init --tools cursor` from the repository root to install Cursor's OpenSpec commands and skills. **Preserve the pre-written `openspec/config.yaml`, `openspec/changes/`, and all specifications.** If OpenSpec detects existing files, do not overwrite them; inspect `git diff` afterward. If your version already recognizes the existing OpenSpec project, use `openspec update` to generate/refresh the Cursor integration.
-3. Run `openspec status --change build-household-lists-mvp` and `openspec validate build-household-lists-mvp --strict` (see `openspec --help` if syntax has changed).
-4. Read `AGENTS.md`, then paste the `/loop` prompt from `docs/CURSOR_LOOP.md` into Cursor Agent mode. Because all artifacts are already authored, **do not invoke `/opsx:propose` to regenerate them**.
-5. The implementation agent will create `src/`, `tests/`, `package.json`, a CI workflow and build artifacts.
-6. Install the built JavaScript file on Home Assistant following `docs/DEPLOYMENT_HOME_ASSISTANT_OS.md`.
+3. **Settings → Dashboards → ⋮ → Resources** → Add resource:
 
-## Definition of done
+   | Field | Value |
+   | --- | --- |
+   | URL | `/local/household-list-intake-card.js?v=0.3.0` |
+   | Type | JavaScript module |
 
-All task checkboxes checked **with real evidence**, OpenSpec validation passing, lint/typecheck/unit tests and production build passing, browser-based simulated E2E smoke tests passing, security/accessibility review performed, deployable artifact present, installation and rollback instructions tested for consistency. **Actual iPhone/HA verification remains a separate human acceptance gate.** Do not fabricate it.
+4. Bump `?v=` whenever you replace the file so browsers pick up the new build.
 
-## Canonical documentation checked for this specification
+> **Tip (Mac + Samba):** with the Samba share add-on mounted, from this repo you can run `npm run deploy:samba` to build and copy the file to the Pi. You still add/update the Lovelace resource yourself.
 
-- <https://github.com/Fission-AI/OpenSpec>
-- <https://contributors.home-assistant.io/frontend/custom-ui/card/>
-- <https://contributors.home-assistant.io/frontend/reference/hass-object/>
-- <https://github.com/home-assistant/core/blob/dev/homeassistant/components/todo/__init__.py>
-- <https://www.home-assistant.io/integrations/todo/>
-- <https://www.home-assistant.io/actions/todo.get_items/>
-- <https://www.home-assistant.io/actions/todo.update_item/>
-- <https://cursor.com/changelog/shared-canvases>
+### HACS
 
-Documentation may evolve; implementation must verify against the actual target version, not assume all internal APIs are stable.
+Not published to HACS yet. Manual install only for now.
+
+## Configuration
+
+Place a **native** to-do list and this intake card on the same view (same `entity`):
+
+```yaml
+# Native list — view, complete, remove completed
+type: todo-list
+entity: todo.shopping_list
+
+# Intake companion — bulk paste only
+type: custom:household-list-intake-card
+entity: todo.shopping_list
+title: Add to list
+```
+
+### Options
+
+| Name | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `entity` | string | yes | — | A `todo.*` entity (e.g. `todo.shopping_list`) |
+| `title` | string | no | `Add to list` | Card heading |
+
+## How it works
+
+1. Paste lines into the card (bullets, numbers, and checkboxes are stripped).
+2. Confirm the preview if more than one new item (or if duplicates were skipped).
+3. Items appear on the **native** shopping / to-do list — not inside this card.
+
+Completed items on the native list do **not** block “buy again”: only incomplete names are treated as duplicates.
+
+## Building from source
+
+```bash
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npm run build
+# optional: npm run test:e2e
+```
+
+Artifact: `dist/household-list-intake-card.js`
+
+Pi-oriented install notes: [`docs/DEPLOYMENT_HOME_ASSISTANT_OS.md`](docs/DEPLOYMENT_HOME_ASSISTANT_OS.md)
+
+## Optional: clear completed overnight
+
+The intake card never deletes items. Use the native list’s **Remove completed items**, or add an automation such as [`examples/nightly-cleanup-automation.yaml`](examples/nightly-cleanup-automation.yaml).
+
+## Development notes
+
+This repo is OpenSpec-driven. Agent instructions live in [`AGENTS.md`](AGENTS.md). Product and architecture notes are under [`docs/`](docs/) and [`openspec/changes/`](openspec/changes/).
+
+## License
+
+See the repository for license terms.
