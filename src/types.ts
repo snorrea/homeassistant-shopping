@@ -71,7 +71,7 @@ export interface ImportProgress {
   failed: string[];
 }
 
-export const CARD_VERSION = '0.3.7';
+export const CARD_VERSION = '0.3.8';
 export const ELEMENT_NAME = 'household-list-intake-card';
 export const MAX_IMPORT_ITEMS = 100;
 export const MAX_PASTE_CHARS = 20_000;
