@@ -2,26 +2,20 @@
 
 export type TodoItemStatus = 'needs_action' | 'completed';
 
+/** Minimal item shape — intake only needs summary + status for dedupe. */
 export interface TodoItem {
   summary: string;
-  uid?: string;
   status: TodoItemStatus;
-  description?: string;
-  due?: string;
+  uid?: string;
 }
 
 /** Verified against HA Core `TodoListEntityFeature` (homeassistant/components/todo/const.py). */
 export const TodoEntityFeature = {
   CREATE_TODO_ITEM: 1,
-  DELETE_TODO_ITEM: 2,
-  UPDATE_TODO_ITEM: 4,
-  MOVE_TODO_ITEM: 8,
-  SET_DUE_DATE_ON_ITEM: 16,
-  SET_DUE_DATETIME_ON_ITEM: 32,
-  SET_DESCRIPTION_ON_ITEM: 64,
 } as const;
 
-export interface HouseholdListsCardConfig {
+/** Lovelace YAML config for the intake companion card. */
+export interface HouseholdListIntakeCardConfig {
   type?: string;
   entity: string;
   title?: string;
@@ -31,7 +25,6 @@ export interface HassEntity {
   entity_id: string;
   state: string;
   attributes: {
-    friendly_name?: string;
     supported_features?: number;
     [key: string]: unknown;
   };
@@ -61,20 +54,9 @@ export interface HomeAssistant {
     returnResponse?: boolean,
   ) => Promise<unknown>;
   callWS: <T = unknown>(message: Record<string, unknown>) => Promise<T>;
-  language?: string;
-  locale?: unknown;
-  themes?: unknown;
-}
-
-export interface TodoCapabilities {
-  canCreate: boolean;
-  canUpdate: boolean;
-  canDelete: boolean;
-  supportedFeatures: number;
 }
 
 export type CardLoadState =
-  | 'idle'
   | 'loading'
   | 'ready'
   | 'error'
@@ -87,10 +69,9 @@ export interface ImportProgress {
   total: number;
   confirmed: number;
   failed: string[];
-  remaining: string[];
 }
 
-export const CARD_VERSION = '0.3.0';
+export const CARD_VERSION = '0.3.6';
 export const ELEMENT_NAME = 'household-list-intake-card';
 export const MAX_IMPORT_ITEMS = 100;
 export const MAX_PASTE_CHARS = 20_000;

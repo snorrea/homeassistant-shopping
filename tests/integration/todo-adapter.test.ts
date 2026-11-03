@@ -1,12 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   addItem,
-  detectCapabilities,
+  canCreateItems,
   listItems,
-  removeCompletedItems,
   subscribeItems,
   TodoAdapterError,
-  updateItemStatus,
   validateTodoEntity,
 } from '../../src/ha/todo-adapter.js';
 import { TodoEntityFeature } from '../../src/types.js';
@@ -23,13 +21,14 @@ describe('todo adapter', () => {
     expect(validateTodoEntity(okHass, ENTITY)).toEqual({ ok: true, entityId: ENTITY });
   });
 
-  it('detects capabilities from supported_features bits', () => {
-    const hass = createFakeHass(ENTITY, createBackend(), {
-      supportedFeatures: TodoEntityFeature.UPDATE_TODO_ITEM,
+  it('detects create capability from supported_features bits', () => {
+    const noCreate = createFakeHass(ENTITY, createBackend(), { supportedFeatures: 0 });
+    expect(canCreateItems(noCreate, ENTITY)).toBe(false);
+
+    const withCreate = createFakeHass(ENTITY, createBackend(), {
+      supportedFeatures: TodoEntityFeature.CREATE_TODO_ITEM,
     });
-    const caps = detectCapabilities(hass, ENTITY);
-    expect(caps.canCreate).toBe(false);
-    expect(caps.canUpdate).toBe(true);
+    expect(canCreateItems(withCreate, ENTITY)).toBe(true);
   });
 
   it('subscribes, receives snapshots, and unsubscribes', async () => {
@@ -121,55 +120,23 @@ describe('todo adapter', () => {
     expect(payload[ENTITY]?.items.map((i) => i.uid)).toEqual(['1']);
   });
 
-  it('adds and updates by uid; reports permission errors', async () => {
+  it('adds items and maps permission errors', async () => {
     const backend = createBackend([{ uid: '1', summary: 'Milk', status: 'needs_action' }]);
     const hass = createFakeHass(ENTITY, backend);
     await addItem(hass, ENTITY, 'Eggs');
     expect(backend.items.some((i) => i.summary === 'Eggs')).toBe(true);
 
-    await updateItemStatus(hass, ENTITY, '1', 'completed');
-    expect(backend.items.find((i) => i.uid === '1')?.status).toBe('completed');
-
     backend.denyWrites = true;
     await expect(addItem(hass, ENTITY, 'Butter')).rejects.toBeInstanceOf(TodoAdapterError);
   });
 
-  it('removes completed items and maps failures', async () => {
-    const backend = createBackend([
-      { uid: '1', summary: 'Milk', status: 'needs_action' },
-      { uid: '2', summary: 'Eggs', status: 'completed' },
-    ]);
-    const hass = createFakeHass(ENTITY, backend);
-    await removeCompletedItems(hass, ENTITY);
-    expect(backend.items.map((i) => i.uid)).toEqual(['1']);
-
-    backend.items.push({ uid: '3', summary: 'Done', status: 'completed' });
-    backend.failNextRemoveCompleted = true;
-    await expect(removeCompletedItems(hass, ENTITY)).rejects.toBeInstanceOf(TodoAdapterError);
-    expect(backend.items.some((i) => i.uid === '3')).toBe(true);
-
-    const noDelete = createFakeHass(ENTITY, createBackend(), {
-      supportedFeatures:
-        TodoEntityFeature.CREATE_TODO_ITEM | TodoEntityFeature.UPDATE_TODO_ITEM,
-    });
-    await expect(removeCompletedItems(noDelete, ENTITY)).rejects.toMatchObject({
-      code: 'unsupported',
-    });
-  });
-
-  it('classifies HA plain-object unauthorized and not-found rejects', async () => {
+  it('classifies HA plain-object unauthorized rejects on add', async () => {
     const backend = createBackend([{ uid: '1', summary: 'Milk', status: 'needs_action' }]);
     backend.plainObjectErrors = true;
     backend.denyWrites = true;
     const hass = createFakeHass(ENTITY, backend);
     await expect(addItem(hass, ENTITY, 'Eggs')).rejects.toMatchObject({
       code: 'unauthorized',
-    });
-
-    backend.denyWrites = false;
-    await expect(updateItemStatus(hass, ENTITY, 'missing', 'completed')).rejects.toMatchObject({
-      code: 'mutation_failed',
-      message: expect.stringMatching(/no longer on the list/i),
     });
   });
 

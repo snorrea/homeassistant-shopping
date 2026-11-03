@@ -37,7 +37,7 @@ Copy `dist/household-list-intake-card.js` to `/config/www/household-list-intake-
 
 **Settings → Dashboards → ⋮ → Resources:**
 
-- URL: `/local/household-list-intake-card.js?v=0.3.0`
+- URL: `/local/household-list-intake-card.js?v=0.3.2`
 - Type: **JavaScript module**
 
 **Migration from `household-lists-card`:** add the new resource, switch dashboard YAML to the new type, then remove the old resource/file when ready.

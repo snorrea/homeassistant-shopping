@@ -33,7 +33,7 @@ Use it next to the **native Shopping / To-do list** card. This card adds items; 
 
    | Field | Value |
    | --- | --- |
-   | URL | `/local/household-list-intake-card.js?v=0.3.0` |
+   | URL | `/local/household-list-intake-card.js?v=0.3.2` |
    | Type | JavaScript module |
 
 4. Bump `?v=` whenever you replace the file so browsers pick up the new build.
