@@ -1,0 +1,21 @@
+schema: spec-driven
+context: |
+  Product: Household Lists, a mobile-first Home Assistant custom Lovelace dashboard card.
+  Backend: existing HA todo entity; no custom integration, server, cloud service or database.
+  Frontend: TypeScript web component (Lit preferred), bundled standalone JS for /config/www.
+  Target environment: Home Assistant OS on Raspberry Pi 4, two iPhones with Companion app.
+  Security: no stored credentials; text is untrusted; use authenticated hass APIs.
+  Code quality: lint, typecheck, unit tests, browser smoke tests, CI, human release acceptance.
+  Human deployment is deliberately separate from automated implementation.
+rules:
+  proposal:
+    - Identify explicit exclusions and rollout/rollback.
+  specs:
+    - Use one behavior per SHALL requirement and Given/When/Then scenarios.
+    - Cover errors, duplicates, concurrency, accessibility and privacy.
+  design:
+    - Distinguish stable public APIs from internal Home Assistant WebSocket commands.
+    - Show data/control flow and graceful fallback choices.
+  tasks:
+    - Make each checkbox verifiable by test, output or documented manual procedure.
+    - Avoid marking actual Home Assistant and iPhone tests as done without human evidence.

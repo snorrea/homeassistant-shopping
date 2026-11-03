@@ -1,0 +1,14 @@
+# OPTIONAL — create this manually in Home Assistant only if you want completed
+# items removed overnight. The card never enables this automatically.
+# Undo will fail for items already removed by this automation.
+alias: Household Lists — remove completed shopping items
+description: Opt-in nightly cleanup for completed to-do items
+triggers:
+  - trigger: time
+    at: '03:30:00'
+conditions: []
+actions:
+  - action: todo.remove_completed_items
+    target:
+      entity_id: todo.shopping_list
+mode: single
