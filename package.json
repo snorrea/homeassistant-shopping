@@ -20,8 +20,7 @@
     "test:watch": "vitest",
     "test:e2e": "npm run build && PLAYWRIGHT_BROWSERS_PATH=\"${PLAYWRIGHT_BROWSERS_PATH:-$PWD/.playwright-browsers}\" playwright test",
     "test:e2e:install": "PLAYWRIGHT_BROWSERS_PATH=\"${PLAYWRIGHT_BROWSERS_PATH:-$PWD/.playwright-browsers}\" playwright install chromium",
-    "checksum": "shasum -a 256 dist/household-list-intake-card.js",
-    "deploy:samba": "bash scripts/deploy-samba.sh"
+    "checksum": "shasum -a 256 dist/household-list-intake-card.js"
   },
   "dependencies": {
     "lit": "^3.2.1"

@@ -73,10 +73,11 @@ class HouseholdListCardEditor extends LitElement {
         <select
           aria-labelledby="todo-label"
           required
+          .value=${entity ?? ''}
           @change=${(event: Event) =>
             this._change({ entity: (event.target as HTMLSelectElement).value })}
         >
-          <option value="" disabled .selected=${!entity}>Select a to-do list</option>
+          <option value="" disabled>Select a to-do list</option>
           ${entities.map((id) => {
             const state = this.hass?.states[id];
             const name = state?.attributes.friendly_name;
@@ -85,7 +86,7 @@ class HouseholdListCardEditor extends LitElement {
               : this.hass && !canCreateItems(this.hass, id)
                 ? ' — read-only'
                 : '';
-            return html`<option value=${id} .selected=${entity === id}>
+            return html`<option value=${id}>
               ${name ? `${name} (${id})` : id}${hint}
             </option>`;
           })}

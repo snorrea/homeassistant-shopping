@@ -219,7 +219,9 @@ export class HouseholdListIntakeCard extends LitElement {
         hass!,
         validEntityId,
         (items, gen) => {
-          if (this._isStaleOp(gen, validEntityId)) return;
+          // Confirm/add recheck uses listItems as the authoritative snapshot; ignore
+          // subscription noise while that fetch is in flight (including stale events).
+          if (this._isStaleOp(gen, validEntityId) || this._checkingItems) return;
           this._snapshotSeq++;
           this._receiveItems(items);
         },
@@ -236,7 +238,7 @@ export class HouseholdListIntakeCard extends LitElement {
     }
   }
 
-  private async _refreshItems(forImport = false): Promise<boolean> {
+  private async _refreshItems(): Promise<boolean> {
     const generation = this._generation;
     const seq = ++this._readSeq;
     const snapshotSeq = this._snapshotSeq;
@@ -246,7 +248,7 @@ export class HouseholdListIntakeCard extends LitElement {
     try {
       const items = await listItems(hass, entityId);
       if (this._isStaleOp(generation, entityId) || seq !== this._readSeq) return false;
-      if (forImport || snapshotSeq === this._snapshotSeq) this._receiveItems(items);
+      if (snapshotSeq === this._snapshotSeq) this._receiveItems(items);
       return true;
     } catch (err) {
       if (this._isStaleOp(generation, entityId) || seq !== this._readSeq) return false;
@@ -301,7 +303,7 @@ export class HouseholdListIntakeCard extends LitElement {
     const generation = this._generation;
     this._checkingItems = true;
     try {
-      return await this._refreshItems(true);
+      return await this._refreshItems();
     } finally {
       if (this._generation === generation) this._checkingItems = false;
     }
