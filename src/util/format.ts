@@ -3,8 +3,10 @@ export function pluralize(count: number, singular: string, plural = `${singular}
   return count === 1 ? singular : plural;
 }
 
-export function addedCountMessage(count: number): string {
-  return `Added ${count} ${pluralize(count, 'item')}.`;
+export function addedCountMessage(count: number, skipped = 0): string {
+  const added = `Added ${count} ${pluralize(count, 'item')}.`;
+  if (skipped === 0) return added;
+  return `${added} Skipped ${skipped} ${pluralize(skipped, 'duplicate')} already on the list.`;
 }
 
 export function interruptedImportMessage(confirmed: number): string {

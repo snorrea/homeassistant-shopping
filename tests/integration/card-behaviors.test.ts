@@ -1,32 +1,31 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HouseholdListIntakeCard } from '../../src/household-list-intake-card.js';
 import { ELEMENT_NAME } from '../../src/types.js';
 import { createBackend, createFakeHass } from '../helpers/fake-hass.js';
 import '../../src/index.js';
 
-const ENTITY = 'todo.shopping_list';
+const ENTITY = 'todo.pantry';
 
 async function settle(ms = 0): Promise<void> {
   await new Promise((r) => setTimeout(r, ms));
-}
-
-function previewRoot(): ParentNode {
-  const hosts = document.querySelectorAll('[data-hl-intake-preview]');
-  const host = hosts[hosts.length - 1];
-  return host?.shadowRoot ?? document.body;
 }
 
 describe('intake card mandatory behaviors', () => {
   let card: HouseholdListIntakeCard;
 
   beforeEach(() => {
+    HTMLDialogElement.prototype.showModal ??= function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close ??= function () {
+      this.open = false;
+    };
     card = document.createElement(ELEMENT_NAME) as HouseholdListIntakeCard;
     document.body.appendChild(card);
   });
 
   afterEach(() => {
     card.remove();
-    document.querySelectorAll('[data-hl-intake-preview]').forEach((node) => node.remove());
   });
 
   async function mount(
@@ -38,6 +37,22 @@ describe('intake card mandatory behaviors', () => {
     await settle();
     await card.updateComplete;
     return { backend, hass };
+  }
+
+  async function enterDraft(text: string) {
+    const draft = card.shadowRoot!.querySelector('textarea')!;
+    draft.value = text;
+    draft.dispatchEvent(new Event('input'));
+    await card.updateComplete;
+    return draft;
+  }
+
+  function addButton() {
+    return card.shadowRoot!.querySelector<HTMLButtonElement>('.composer button')!;
+  }
+
+  function confirmButton() {
+    return card.shadowRoot!.querySelector<HTMLButtonElement>('dialog button.primary')!;
   }
 
   it('does not render list rows for existing items', async () => {
@@ -87,7 +102,7 @@ describe('intake card mandatory behaviors', () => {
     (card.shadowRoot!.querySelector('button.primary') as HTMLButtonElement).click();
     await settle();
     await card.updateComplete;
-    (previewRoot().querySelector('.preview button.primary') as HTMLButtonElement).click();
+    confirmButton().click();
     await settle(20);
     await card.updateComplete;
 
@@ -113,10 +128,10 @@ describe('intake card mandatory behaviors', () => {
     await settle();
     await card.updateComplete;
 
-    const preview = previewRoot().querySelector('.preview');
+    const preview = card.shadowRoot!.querySelector('.preview');
     expect(preview).toBeTruthy();
     expect(preview!.textContent).toMatch(/Milk/);
-    expect(preview!.textContent).toMatch(/duplicates skipped/i);
+    expect(preview!.textContent).toMatch(/duplicate skipped/i);
   });
 
   it('renders untrusted preview text without HTML execution', async () => {
@@ -128,7 +143,7 @@ describe('intake card mandatory behaviors', () => {
     (card.shadowRoot!.querySelector('button.primary') as HTMLButtonElement).click();
     await settle();
     await card.updateComplete;
-    const preview = previewRoot().querySelector('.preview');
+    const preview = card.shadowRoot!.querySelector('.preview');
     expect(preview?.querySelector('img')).toBeNull();
     expect(preview?.textContent).toContain('<img src=x onerror=alert(1)>');
   });
@@ -156,7 +171,7 @@ describe('intake card mandatory behaviors', () => {
     await mount(createBackend([{ uid: '1', summary: 'Milk', status: 'needs_action' }]));
     const draft = card.shadowRoot!.querySelector('#hl-draft') as HTMLTextAreaElement;
     draft.focus();
-    draft.value = 'Milk\nmilk\nEggs';
+    draft.value = 'Milk\nmilk';
     draft.dispatchEvent(new Event('input', { bubbles: true }));
     await card.updateComplete;
 
@@ -166,9 +181,193 @@ describe('intake card mandatory behaviors', () => {
     await settle();
     await card.updateComplete;
 
-    const preview = previewRoot().querySelector('.preview');
+    const preview = card.shadowRoot!.querySelector('.preview');
     expect(preview).toBeTruthy();
     expect(preview!.textContent).toMatch(/duplicates skipped/i);
+    expect(preview!.textContent).toMatch(/no new items selected/i);
     expect(preview!.querySelector('input[type="checkbox"]')).toBeTruthy();
+  });
+
+  it('keeps the draft while the entity is missing, read-only, or unavailable', async () => {
+    const backend = createBackend();
+    card.setConfig({ entity: ENTITY });
+    card.hass = createFakeHass(ENTITY, backend, { missingEntity: true });
+    const draft = await enterDraft('Brød');
+    expect(card.shadowRoot?.textContent).toMatch(/is unavailable/i);
+    expect(addButton().disabled).toBe(true);
+
+    const hass = createFakeHass(ENTITY, backend, { supportedFeatures: 0 });
+    card.hass = hass;
+    await settle();
+    expect(card.shadowRoot?.textContent).toMatch(/read-only/i);
+    expect(addButton().disabled).toBe(true);
+
+    hass.states[ENTITY]!.attributes.supported_features = 1;
+    card.hass = { ...hass };
+    await card.updateComplete;
+    expect(addButton().disabled).toBe(false);
+
+    hass.states[ENTITY]!.state = 'unavailable';
+    card.hass = { ...hass };
+    await card.updateComplete;
+    expect(addButton().disabled).toBe(true);
+    expect(draft.value).toBe('Brød');
+    expect(backend.subscribers).toHaveLength(0);
+
+    hass.states[ENTITY]!.state = '0';
+    card.hass = { ...hass };
+    await settle();
+    expect(addButton().disabled).toBe(false);
+    expect(backend.subscribers).toHaveLength(1);
+  });
+
+  it('requires another confirmation when a remote client changes the preview', async () => {
+    const { backend } = await mount();
+    await enterDraft('Bread\nButter');
+    addButton().click();
+    await settle();
+
+    // No subscription event yet. Confirmation must still read the latest list.
+    backend.items.push({ uid: '2', summary: 'Bread', status: 'needs_action' });
+    confirmButton().click();
+    await settle();
+    expect(card.shadowRoot?.querySelector('dialog')?.textContent).toMatch(/list changed/i);
+    expect(card.shadowRoot?.querySelector('.preview li')?.textContent).toBe('Butter');
+    expect(backend.items.map((item) => item.summary)).toEqual(['Milk', 'Bread']);
+
+    confirmButton().click();
+    await settle();
+    expect(backend.items.map((item) => item.summary)).toEqual(['Milk', 'Bread', 'Butter']);
+  });
+
+  it('uses the fresh list response if an older subscription event arrives during confirmation', async () => {
+    const { backend, hass } = await mount();
+    await enterDraft('Bread\nButter');
+    addButton().click();
+    await settle();
+
+    const previous = [...backend.items];
+    backend.items.push({ uid: '2', summary: 'Bread', status: 'needs_action' });
+    const list = hass.callWS;
+    hass.callWS = async (message) => {
+      for (const sub of backend.subscribers) sub({ items: previous });
+      return list(message);
+    };
+    confirmButton().click();
+    await settle();
+    expect(card.shadowRoot?.querySelector('dialog')?.textContent).toMatch(/list changed/i);
+    expect(backend.items.map((item) => item.summary)).toEqual(['Milk', 'Bread']);
+  });
+
+  it('skips a later item when another client adds it during a batch', async () => {
+    const { backend, hass } = await mount();
+    const add = hass.callService;
+    hass.callService = async (...args: Parameters<typeof add>) => {
+      await add(...args);
+      if (args[2]?.item === 'Bread') {
+        await add('todo', 'add_item', { item: 'Butter' }, { entity_id: ENTITY });
+      }
+    };
+    await enterDraft('Bread\nButter');
+    addButton().click();
+    await settle();
+    confirmButton().click();
+    await settle();
+    expect(backend.items.map((item) => item.summary)).toEqual(['Milk', 'Bread', 'Butter']);
+    expect(card.shadowRoot?.textContent).toMatch(/added 1 item.*skipped 1 duplicate/i);
+  });
+
+  it('uses a one-shot read if the initial subscription event has no item payload', async () => {
+    const backend = createBackend();
+    const hass = createFakeHass(ENTITY, backend);
+    hass.connection.subscribeMessage = async (callback) => {
+      callback({} as Parameters<typeof callback>[0]);
+      return () => undefined;
+    };
+    card.setConfig({ entity: ENTITY });
+    card.hass = hass;
+    await enterDraft('Bread');
+    await settle();
+    expect(addButton().disabled).toBe(false);
+  });
+
+  it('keeps only unfinished items for retry after a failed service call', async () => {
+    const { backend, hass } = await mount();
+    const add = hass.callService;
+    hass.callService = vi.fn(async (...args: Parameters<typeof add>) => {
+      if (args[2]?.item === 'Butter') throw new Error('Provider is busy');
+      return add(...args);
+    });
+    const draft = await enterDraft('Bread\nButter\nEggs');
+    addButton().click();
+    await settle();
+    confirmButton().click();
+    await settle();
+    expect(backend.items.map((item) => item.summary)).toEqual(['Milk', 'Bread']);
+    expect(draft.value).toBe('Butter\nEggs');
+    expect(card.shadowRoot?.textContent).toMatch(/provider is busy/i);
+
+    hass.callService = add;
+    addButton().click();
+    await settle();
+    confirmButton().click();
+    await settle();
+    expect(backend.items.map((item) => item.summary)).toEqual(['Milk', 'Bread', 'Butter', 'Eggs']);
+    expect(draft.value).toBe('');
+  });
+
+  it('stops a running import when the list changes and ignores the old subscription', async () => {
+    const { backend, hass } = await mount();
+    const add = hass.callService;
+    let finishWrite!: () => void;
+    const pendingWrite = new Promise<void>((resolve) => {
+      finishWrite = resolve;
+    });
+    hass.callService = async (...args: Parameters<typeof add>) => {
+      await pendingWrite;
+      return add(...args);
+    };
+    const draft = await enterDraft('Bread\nButter');
+    addButton().click();
+    await settle();
+    confirmButton().click();
+    await settle();
+
+    const next = createBackend();
+    card.setConfig({ entity: 'todo.weekend' });
+    card.hass = createFakeHass('todo.weekend', next);
+    finishWrite();
+    await settle();
+    expect(backend.items.map((item) => item.summary)).toEqual(['Milk', 'Bread']);
+    expect(backend.subscribers).toHaveLength(0);
+    expect(next.items).toEqual([]);
+    expect(draft.value).toBe('Bread\nButter');
+    expect(addButton().disabled).toBe(false);
+  });
+
+  it('keeps remaining items when the connection drops during an import', async () => {
+    const { backend, hass } = await mount();
+    const add = hass.callService;
+    hass.callService = async (...args: Parameters<typeof add>) => {
+      const result = await add(...args);
+      hass.connection.connected = false;
+      card.hass = { ...hass };
+      return result;
+    };
+    const draft = await enterDraft('Bread\nButter');
+    addButton().click();
+    await settle();
+    confirmButton().click();
+    await settle();
+    expect(draft.value).toBe('Butter');
+    expect(addButton().disabled).toBe(true);
+
+    hass.connection.connected = true;
+    hass.callService = add;
+    card.hass = { ...hass };
+    await settle();
+    addButton().click();
+    await settle();
+    expect(backend.items.map((item) => item.summary)).toEqual(['Milk', 'Bread', 'Butter']);
   });
 });
