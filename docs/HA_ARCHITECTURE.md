@@ -21,11 +21,13 @@ See official current docs:
 Your web component must implement:
 
 - `setConfig(config)` to validate `entity` starts with `todo.` and accept optional `title`.
-- `set hass(hass)` for state and authenticated connection. It may be invoked *often*, including for unrelated entities; avoid needless refetch and rendering.
+- `set hass(hass)` for state and authenticated connection. It may be invoked _often_, including for unrelated entities; avoid needless refetch and rendering.
 - `getCardSize()` and optionally `getGridOptions()` for dashboard placement.
 - lifecycle cleanup in `disconnectedCallback` and reconfiguration cleanup in `setConfig`.
 
 The intake card is a normal JS module registered with `customElements.define('household-list-intake-card', ...)`. Reference it as `type: custom:household-list-intake-card` and provide the configured `entity`. Pair it with a native to-do list card for viewing and check-off.
+
+The original `custom:household-lists-card` type uses `window.loadCardHelpers()` to create a native vertical stack with the To-do list and the intake companion. It passes the original entity, title, and completed-item visibility to the native list.
 
 Do not import Home Assistant internal Lit modules from hard-coded `/frontend_latest` URLs; bundle a compatible version of Lit locally. Use CSS variables for themes.
 
@@ -44,13 +46,21 @@ Examples for the **frontend** (not YAML automation syntax):
 
 ```ts
 await hass.callService('todo', 'add_item', { item: 'Milk' }, { entity_id: entityId });
-await hass.callService('todo', 'update_item',
-  { item: itemUid, status: 'completed' }, { entity_id: entityId });
-await hass.callService('todo', 'update_item',
-  { item: itemUid, status: 'needs_action' }, { entity_id: entityId });
+await hass.callService(
+  'todo',
+  'update_item',
+  { item: itemUid, status: 'completed' },
+  { entity_id: entityId },
+);
+await hass.callService(
+  'todo',
+  'update_item',
+  { item: itemUid, status: 'needs_action' },
+  { entity_id: entityId },
+);
 ```
 
-Use the selected item's UID if present, not merely its text name (duplicates can exist). The `todo.get_items` response uses an object keyed by entity id containing an `items` array of `{summary, uid, status, due?, description?}`. **Always pass `status: ['needs_action', 'completed']`** — omitting `status` defaults to incomplete items only and will drop completed rows after refresh. When using HA `callService` with a service that returns data, the `returnResponse` frontend argument is relevant; verify its exact signature in the installed HA version.
+Use the selected item's UID if present. Duplicate names can exist. With `returnResponse` set, the Home Assistant frontend returns a service result with the entity-keyed payload under `response`. Each entity contains an `items` array of `{summary, uid, status, due?, description?}`. The adapter also accepts an already unwrapped payload. Request both statuses explicitly to include completed items.
 
 ## 4. Item WebSocket subscription
 
@@ -69,9 +79,11 @@ Fallback when subscription unavailable:
 2. Refresh following any mutation, relevant `hass.states[entityId]` changes, reconnection and browser visibility regain.
 3. Use conservative polling only if demonstrably necessary; never fetch every time the global `hass` object changes.
 
+The card reads the list again before importing and checks subscription updates between writes. The to-do API uses separate read and add operations, so simultaneous writes can still add the same item before either client receives the other's update.
+
 ## 5. Supported features
 
-Different `todo` providers can be read-only or omit specific mutations. Check `hass.states[entityId].attributes.supported_features` using *current upstream* `TodoEntityFeature` definitions (or verified provider behavior) and show clear unsupported-state messages. Never guess the bitmask values.
+Different `todo` providers can be read-only or omit specific mutations. Check `hass.states[entityId].attributes.supported_features` using _current upstream_ `TodoEntityFeature` definitions (or verified provider behavior) and show clear unsupported-state messages. Never guess the bitmask values.
 
 ## 6. Native list types
 

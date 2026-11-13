@@ -1,3 +1,5 @@
+import packageJson from '../package.json';
+
 /** Narrow Home Assistant / todo types used by the card. */
 
 export type TodoItemStatus = 'needs_action' | 'completed';
@@ -21,10 +23,15 @@ export interface HouseholdListIntakeCardConfig {
   title?: string;
 }
 
+export interface LegacyHouseholdListsCardConfig extends HouseholdListIntakeCardConfig {
+  hide_completed?: boolean;
+}
+
 export interface HassEntity {
   entity_id: string;
   state: string;
   attributes: {
+    friendly_name?: string;
     supported_features?: number;
     [key: string]: unknown;
   };
@@ -35,7 +42,7 @@ export interface HassConnection {
   subscribeMessage: <T>(
     callback: (message: T) => void,
     subscribeMessage: Record<string, unknown>,
-  ) => Promise<() => void>;
+  ) => Promise<() => void | Promise<void>>;
 }
 
 /**
@@ -43,6 +50,7 @@ export interface HassConnection {
  * (domain, service, data?, target?, notifyOnError?, returnResponse?)
  */
 export interface HomeAssistant {
+  connected?: boolean;
   states: Record<string, HassEntity | undefined>;
   connection: HassConnection;
   callService: (
@@ -57,12 +65,7 @@ export interface HomeAssistant {
 }
 
 export type CardLoadState =
-  | 'loading'
-  | 'ready'
-  | 'error'
-  | 'offline'
-  | 'unavailable'
-  | 'unauthorized';
+  'loading' | 'ready' | 'error' | 'offline' | 'unavailable' | 'unauthorized';
 
 export interface ImportProgress {
   current: number;
@@ -71,8 +74,9 @@ export interface ImportProgress {
   failed: string[];
 }
 
-export const CARD_VERSION = '0.3.8';
+export const CARD_VERSION = packageJson.version;
 export const ELEMENT_NAME = 'household-list-intake-card';
+export const LEGACY_ELEMENT_NAME = 'household-lists-card';
 export const MAX_IMPORT_ITEMS = 100;
 export const MAX_PASTE_CHARS = 20_000;
 export const MAX_ITEM_CHARS = 200;

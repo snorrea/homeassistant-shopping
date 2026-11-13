@@ -1,102 +1,70 @@
 # Household List Intake
 
-[![CI](https://github.com/snorrea/homeassistant-shopping/actions/workflows/ci.yml/badge.svg)](https://github.com/snorrea/homeassistant-shopping/actions/workflows/ci.yml)
+Paste a shopping list from a recipe, note, or chat into Home Assistant in one go. Household List Intake is a dashboard card that works alongside Home Assistant's native To-do list card.
 
-A Lovelace **companion card** for bulk-pasting groceries into a Home Assistant `todo` entity.
+| Paste a list                                                                | Review before importing                                                                 |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| ![Household List Intake with a sample grocery list](docs/images/intake.png) | ![Dark theme import preview with one duplicate skipped](docs/images/import-preview.png) |
 
-Use it next to the **native Shopping / To-do list** card. This card adds items; the native card shows them, checks them off, and clears completed entries.
+- Paste bullets, numbered lists, checkboxes, or one item per line.
+- Review a batch before adding it. The card skips duplicate names already on the active list and lets you include them when you need to.
+- Use the same list with other people in Home Assistant. The configured to-do provider stores the items and controls access. The card runs in your browser and uses your signed-in Home Assistant session.
 
-![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.11+-41BDF5?logo=home-assistant&logoColor=white)
-![License](https://img.shields.io/badge/license-see%20repo-lightgrey)
+## Requirements
 
-## Features
+- Home Assistant 2024.11 or later and a current browser or Companion app.
+- A writable `todo.*` entity, such as a Local To-do or Shopping list. The card needs permission to read the list and add items.
+- Dashboard editing access. For automatic resource setup, use a dashboard with resources managed in the UI.
 
-- Paste a multi-line list (ChatGPT, recipes, notes) in one go
-- Preview before import, with duplicate detection against **incomplete** items
-- Optional “Allow duplicates” when you really want another `Milk`
-- Progress feedback while items are added
-- Single self-contained JS module — no CDN, no cloud, no custom integration
-- Works with the authenticated `hass` object only (local / Companion remote access)
+The card's controls are in English. Pasted items support Unicode and keep their original text.
 
-## Installation
+## Install
 
-### Manual
+### Home Assistant Marketplace
 
-1. Build from source (`npm ci && npm run build`) and take `dist/household-list-intake-card.js` (or grab a release asset when one is published).
-2. Copy the file to Home Assistant:
-
-   ```text
-   /config/www/household-list-intake-card.js
-   ```
-
-3. **Settings → Dashboards → ⋮ → Resources** → Add resource:
-
-   | Field | Value |
-   | --- | --- |
-   | URL | `/local/household-list-intake-card.js?v=0.3.8` |
-   | Type | JavaScript module |
-
-4. Bump `?v=` whenever you replace the file so browsers pick up the new build.
-
-> **Tip (Mac + Samba):** with the Samba share add-on mounted, from this repo you can run `npm run deploy:samba` to build and copy the file to the Pi. You still add/update the Lovelace resource yourself.
+1. In Home Assistant 2026.11 or later, open **Settings → Marketplace** and select **Add from link**. Connect your GitHub account if prompted.
+2. Enter `https://github.com/snorrea/homeassistant-shopping`, open **Household List Intake**, and select **Install**.
+3. Reload Home Assistant in your browser or reopen the Companion app. If Home Assistant asks for a restart to serve dashboard resources, follow the prompt.
+4. In dashboard edit mode, choose **Add card → Household List Intake** and select your to-do entity. Add a native **To-do list** card with the same entity to view and check off items.
 
 ### HACS
 
-Not published to HACS yet. Manual install only for now.
+On older Home Assistant versions with HACS installed, open **HACS → ⋮ → Custom repositories**. Add the same repository URL and choose **Dashboard**. Download **Household List Intake**, reload the frontend, and add the card to your dashboard.
 
-## Configuration
+### Manual
 
-Place a **native** to-do list and this intake card on the same view (same `entity`):
+1. Download `household-list-intake-card.js` from [GitHub Releases](https://github.com/snorrea/homeassistant-shopping/releases), or build it from source.
+2. Copy it to `/config/www/household-list-intake-card.js`. If you created `www` for the first time, restart Home Assistant so it serves the directory at `/local/`.
+3. Under **Settings → Dashboards → ⋮ → Resources**, add `/local/household-list-intake-card.js?v=0.4.0` as a **JavaScript module**. Use the downloaded version in `?v=` and update it whenever you replace the file. For YAML-managed resources, add the same URL with `type: module` under `lovelace.resources`.
+4. Reload the frontend, then add **Household List Intake** from the card picker.
+
+See the [migration and rollback guide](docs/DEPLOYMENT_HOME_ASSISTANT_OS.md) if you already load either card from `/local/`.
+
+## Configure
+
+The card editor offers a to-do entity selector and an optional title. The same settings are available in YAML.
 
 ```yaml
-# Native list — view, complete, remove completed
-type: todo-list
-entity: todo.shopping_list
-
-# Intake companion — bulk paste only
 type: custom:household-list-intake-card
-entity: todo.shopping_list
-title: Add to list
+entity: todo.pantry
+title: Add to pantry
 ```
 
-### Options
+| Option   | Required | Description                                   |
+| -------- | -------- | --------------------------------------------- |
+| `entity` | Yes      | The `todo.*` entity that receives the items   |
+| `title`  | No       | The card heading. Defaults to **Add to list** |
 
-| Name | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `entity` | string | yes | — | A `todo.*` entity (e.g. `todo.shopping_list`) |
-| `title` | string | no | `Add to list` | Card heading |
+Use the native To-do list card's **Hide completed items** setting to control which items it shows. Completed items can be added again. The [example dashboard](examples/dashboard-card.yaml) includes both cards.
 
-## How it works
+## Build from source
 
-1. Paste lines into the card (bullets, numbers, and checkboxes are stripped).
-2. Confirm the preview if more than one new item (or if duplicates were skipped).
-3. Items appear on the **native** shopping / to-do list — not inside this card.
-
-Completed items on the native list do **not** block “buy again”: only incomplete names are treated as duplicates.
-
-## Building from source
-
-```bash
+```sh
 npm ci
-npm run lint
-npm run typecheck
-npm test
 npm run build
-# optional: npm run test:e2e
+npm run verify:distribution
 ```
 
-Artifact: `dist/household-list-intake-card.js`
+The build uses Node.js 22 in CI and produces `dist/household-list-intake-card.js`. The module includes its dependencies and can be copied directly to Home Assistant.
 
-Pi-oriented install notes: [`docs/DEPLOYMENT_HOME_ASSISTANT_OS.md`](docs/DEPLOYMENT_HOME_ASSISTANT_OS.md)
-
-## Optional: clear completed overnight
-
-The intake card never deletes items. Use the native list’s **Remove completed items**, or add an automation such as [`examples/nightly-cleanup-automation.yaml`](examples/nightly-cleanup-automation.yaml).
-
-## Development notes
-
-This repo is OpenSpec-driven. Agent instructions live in [`AGENTS.md`](AGENTS.md). Product and architecture notes are under [`docs/`](docs/) and [`openspec/changes/`](openspec/changes/).
-
-## License
-
-See the repository for license terms.
+[Release and catalog instructions](docs/RELEASING.md) · [MIT license](LICENSE)

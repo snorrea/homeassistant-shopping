@@ -18,15 +18,66 @@ test.describe('household list intake card', () => {
     await card.getByRole('button', { name: 'Add to list' }).click();
     const preview = page.getByRole('dialog', { name: 'Import preview' });
     await expect(preview).toBeVisible();
-    await expect(preview.getByText('duplicates skipped')).toBeVisible();
+    await expect(preview.getByText('duplicate skipped')).toBeVisible();
     await preview.getByRole('button', { name: 'Confirm import' }).click();
-    await expect(preview).toHaveCount(0);
+    await expect(preview).toBeHidden();
     await expect(draft).toHaveValue('');
 
+    await card.screenshot({ path: resolve(shotDir, `intake-${testInfo.project.name}.png`) });
+  });
+
+  test('configures a to-do list and title in the card editor', async ({ page }) => {
+    await page.goto('/?editor');
+    const editor = page.locator('household-list-intake-card-editor');
+    const entity = editor.getByLabel('To-do list', { exact: true });
+    await expect(entity.locator('option')).toHaveCount(2);
+    await entity.selectOption('todo.pantry');
+    await editor.getByLabel('Title (optional)').fill('Pantry restock');
+    await editor.getByLabel('Title (optional)').press('Tab');
+    const config = await page.evaluate(() => Reflect.get(window, '__editedConfig'));
+    expect(config).toEqual({
+      type: 'custom:household-list-intake-card',
+      entity: 'todo.pantry',
+      title: 'Pantry restock',
+      grid_options: { columns: 6 },
+    });
+    await expect(editor.getByLabel('Hide completed items')).toHaveCount(0);
+  });
+
+  test('registers one picker entry when two resource URLs load the bundle', async ({ page }) => {
+    await page.goto('/');
+    const entries = await page.evaluate(async () => {
+      const secondUrl = '/household-list-intake-card.js?v=other';
+      await import(secondUrl);
+      return (Reflect.get(window, 'customCards') as { type: string }[]).filter(
+        (item) => item.type === 'household-list-intake-card',
+      ).length;
+    });
+    expect(entries).toBe(1);
+  });
+
+  test('preview contains keyboard focus and Escape restores it', async ({ page }, testInfo) => {
+    await page.goto('/?theme=dark');
+    const card = page.locator('household-list-intake-card');
+    await card.getByRole('textbox', { name: 'Add items' }).fill('Rugbrød\nÆbler\nMilk');
+    const add = card.getByRole('button', { name: 'Add to list' });
+    await add.click();
+    const dialog = page.getByRole('dialog', { name: 'Import preview' });
+    await expect(dialog.getByText('Rugbrød')).toBeVisible();
+    await expect(dialog.getByText('Æbler')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press('Tab');
+      await expect(add).not.toBeFocused();
+      await expect(card.getByRole('textbox', { name: 'Add items' })).not.toBeFocused();
+    }
     await page.screenshot({
-      path: resolve(shotDir, `intake-${testInfo.project.name}.png`),
+      path: resolve(shotDir, `preview-${testInfo.project.name}.png`),
       fullPage: true,
     });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(add).toBeFocused();
   });
 
   test('offline state preserves draft and disables writes', async ({ page }) => {

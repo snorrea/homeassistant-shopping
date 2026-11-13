@@ -10,7 +10,7 @@ describe('runSequentialImport', () => {
       isStale: () => false,
       onProgress,
     });
-    expect(result).toEqual({ status: 'ok', confirmed: 2 });
+    expect(result).toEqual({ status: 'ok', confirmed: 2, skipped: 0 });
     expect(addItem).toHaveBeenCalledTimes(2);
   });
 
