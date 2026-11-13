@@ -23,8 +23,8 @@ describe('card-config', () => {
     expect(() => normalizeCardConfig({ entity: 'sensor.temp' })).toThrow(/todo/i);
   });
 
-  it('uses default title for stub and empty title', () => {
-    expect(stubCardConfig().title).toBe('Add to list');
+  it('leaves the title optional and defaults empty titles', () => {
+    expect(stubCardConfig()).toEqual({});
     expect(cardTitle({ entity: 'todo.x', title: '  ' })).toBe('Add to list');
     expect(cardTitle({ entity: 'todo.x', title: 'Shop' })).toBe('Shop');
   });

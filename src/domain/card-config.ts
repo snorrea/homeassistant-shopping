@@ -1,4 +1,5 @@
-import type { HouseholdListIntakeCardConfig } from '../types.js';
+import type { HouseholdListIntakeCardConfig, HomeAssistant } from '../types.js';
+import { canCreateItems, isAvailableTodoState } from '../ha/todo-adapter.js';
 import { isTodoEntityId } from './todo-id.js';
 
 export { isTodoEntityId };
@@ -28,9 +29,17 @@ export function cardTitle(config: HouseholdListIntakeCardConfig | undefined): st
   return config?.title?.trim() || DEFAULT_TITLE;
 }
 
-export function stubCardConfig(): HouseholdListIntakeCardConfig {
-  return {
-    entity: 'todo.shopping_list',
-    title: DEFAULT_TITLE,
-  };
+export function stubCardConfig(
+  hass?: HomeAssistant,
+  suggested: readonly string[] = [],
+  fallback: readonly string[] = [],
+): Partial<HouseholdListIntakeCardConfig> {
+  const candidates = new Set([...suggested, ...fallback, ...Object.keys(hass?.states ?? {})]);
+  const entity = hass
+    ? [...candidates].find(
+        (id) =>
+          isTodoEntityId(id) && isAvailableTodoState(hass.states[id]) && canCreateItems(hass, id),
+      )
+    : [...candidates].find(isTodoEntityId);
+  return entity ? { entity } : {};
 }

@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
 # Build household-list-intake-card.js and copy it to Home Assistant OS over Samba.
 #
-# Default target: smb://10.0.0.32/config/www/
-#
 # Credentials are never stored in this repo. Prefer an already-mounted
 # /Volumes/config share, or set SMB_USER / SMB_PASSWORD for mount_smbfs.
 #
 # Usage:
 #   ./scripts/deploy-samba.sh
-#   HA_SMB_HOST=10.0.0.32 ./scripts/deploy-samba.sh
+#   HA_SMB_HOST=homeassistant.local ./scripts/deploy-samba.sh
 #   ./scripts/deploy-samba.sh --skip-build
 #   ./scripts/deploy-samba.sh --skip-tests
 set -euo pipefail
@@ -16,7 +14,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-HA_SMB_HOST="${HA_SMB_HOST:-10.0.0.32}"
+HA_SMB_HOST="${HA_SMB_HOST:-}"
 HA_SMB_SHARE="${HA_SMB_SHARE:-config}"
 HA_SMB_WWW_SUBDIR="${HA_SMB_WWW_SUBDIR:-www}"
 ARTIFACT_NAME="${ARTIFACT_NAME:-household-list-intake-card.js}"
@@ -40,7 +38,7 @@ Options:
   -h, --help      Show this help
 
 Environment:
-  HA_SMB_HOST         Samba host (default: 10.0.0.32)
+  HA_SMB_HOST         Samba host (needed if the share is not already mounted)
   HA_SMB_SHARE        Share name (default: config)
   HA_SMB_WWW_SUBDIR   Path under the share (default: www)
   HA_SMB_MOUNT        Local mount point (default: /Volumes/<share>)
@@ -77,20 +75,21 @@ require_cmd() {
 }
 
 is_mounted() {
-  mount | grep -q " on ${MOUNT_POINT} "
+  mount | grep -F " on ${MOUNT_POINT} (" >/dev/null
 }
 
 ensure_mount() {
-  if [[ -d "${REMOTE_WWW}" ]] || is_mounted; then
+  if is_mounted; then
     log "Using mounted share at ${MOUNT_POINT}"
     mkdir -p "${REMOTE_WWW}"
     return
   fi
 
-  require_cmd mount_smbfs
-  mkdir -p "${MOUNT_POINT}"
+  [[ -n "${HA_SMB_HOST}" ]] || die "Mount the Samba share or set HA_SMB_HOST to your Home Assistant host."
 
   if [[ -n "${SMB_USER:-}" ]]; then
+    require_cmd mount_smbfs
+    mkdir -p "${MOUNT_POINT}"
     local auth="${SMB_USER}"
     if [[ -n "${SMB_PASSWORD:-}" ]]; then
       auth="${SMB_USER}:${SMB_PASSWORD}"
@@ -104,17 +103,11 @@ ensure_mount() {
     log "Opening smb://${HA_SMB_HOST}/${HA_SMB_SHARE} (approve credentials if prompted)"
     open "smb://${HA_SMB_HOST}/${HA_SMB_SHARE}"
     local waited=0
-    while (( waited < 60 )); do
-      if [[ -d "${MOUNT_POINT}" ]] && { [[ -d "${REMOTE_WWW}" ]] || [[ -d "${MOUNT_POINT}" ]]; }; then
-        # Share root may exist before www/; wait until mount appears.
-        if is_mounted || [[ -e "${MOUNT_POINT}/." ]]; then
-          break
-        fi
-      fi
+    while (( waited < 60 )) && ! is_mounted; do
       sleep 1
       waited=$((waited + 1))
     done
-    if ! is_mounted && [[ ! -d "${MOUNT_POINT}" ]]; then
+    if ! is_mounted; then
       die "Timed out waiting for ${MOUNT_POINT}. Mount smb://${HA_SMB_HOST}/${HA_SMB_SHARE} in Finder and retry."
     fi
   fi
@@ -180,7 +173,7 @@ fi
 cat <<EOF
 
 Deployed ${ARTIFACT_NAME} v${VERSION}
-  Host:     smb://${HA_SMB_HOST}/${HA_SMB_SHARE}/${HA_SMB_WWW_SUBDIR}/
+  Target:   ${REMOTE_WWW}/
   Size:     ${REMOTE_SIZE} bytes
   SHA-256:  ${REMOTE_SHA}
 

@@ -1,13 +1,16 @@
 import { css } from 'lit';
 
-/** Card chrome plus the body-level import preview (escapes section-grid clipping). */
+/** Card chrome and the modal preview. */
 export const cardStyles = css`
   :host {
     display: block;
     --hl-gap: 0.75rem;
     --hl-touch: 44px;
     --hl-radius: var(--ha-card-border-radius, 12px);
-    --hl-bg: var(--ha-card-background, var(--card-background-color, var(--primary-background-color)));
+    --hl-bg: var(
+      --ha-card-background,
+      var(--card-background-color, var(--primary-background-color))
+    );
     --hl-text: var(--primary-text-color);
     --hl-muted: var(--secondary-text-color);
     --hl-border: var(--ha-card-border-color, var(--divider-color));
@@ -51,6 +54,11 @@ export const cardStyles = css`
 
   .status-banner[data-tone='warn'] {
     background: color-mix(in srgb, var(--warning-color, #f4b400) 18%, transparent);
+  }
+
+  .status-banner button {
+    display: block;
+    margin-top: 0.5rem;
   }
 
   .composer {
@@ -113,13 +121,25 @@ export const cardStyles = css`
   .preview-layer {
     position: fixed;
     inset: 0;
-    z-index: 1000;
-    display: flex;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
     align-items: flex-end;
     justify-content: center;
     padding: max(1rem, env(safe-area-inset-bottom)) 1rem;
-    background: color-mix(in srgb, #000 45%, transparent);
+    background: transparent;
     box-sizing: border-box;
+  }
+
+  .preview-layer[open] {
+    display: flex;
+  }
+
+  .preview-layer::backdrop {
+    background: rgb(0 0 0 / 45%);
   }
 
   .preview {
@@ -151,6 +171,16 @@ export const cardStyles = css`
   .preview li {
     margin: 0.2rem 0;
     word-break: break-word;
+  }
+
+  .preview-message:empty {
+    margin: 0;
+  }
+
+  .import-result {
+    margin: 0;
+    color: var(--hl-muted);
+    font-size: 0.9rem;
   }
 
   .checkbox-row {

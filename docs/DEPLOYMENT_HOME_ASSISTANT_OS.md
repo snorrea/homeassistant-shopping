@@ -1,100 +1,40 @@
-# Deploy Household List Intake to Home Assistant OS on Raspberry Pi 4
+# Dashboard resource migration and rollback
 
-This is written for a Raspberry Pi 4 Model B running Home Assistant OS (`http://10.0.0.32:8123` / `smb://10.0.0.32`). Your IP may change. **These steps are performed by the human, not by the agent automatically.**
+Home Assistant stores your list items in the existing `todo.*` entity. Switching the dashboard resource or card configuration uses the same list.
 
-**Product layout:** place Home Assistant’s **native** shopping / to-do list card on the dashboard for viewing, check-off, and remove completed. Place **this intake card** on the same view for bulk paste/add only.
+## Migrate an existing manual resource
 
-### Fast path (Mac) — build + Samba copy
+1. Save a copy of your dashboard YAML and the old JavaScript file so you can roll back.
+2. Remove the existing manual resource from **Settings → Dashboards → ⋮ → Resources** or from `lovelace.resources`. Check for both `/local/household-list-intake-card.js` and the original `/local/household-lists-card.js`, including URLs with a version query string. If the old resource was configured under `frontend.extra_module_url`, remove it there and restart Home Assistant.
+3. Install Household List Intake from Marketplace or HACS. With UI-managed resources, the installer adds its own JavaScript module URL. With YAML-managed resources, add the URL for your installer as a `module` resource and update its version query string on upgrade.
+   - Marketplace uses `/local/community/homeassistant-shopping/household-list-intake-card.js`.
+   - HACS uses `/hacsfiles/homeassistant-shopping/household-list-intake-card.js`.
+4. Fully reload the dashboard or quit and reopen the Companion app. Check that there is one resource for the card and test a paste against the same `todo.*` entity.
 
-```bash
-npm run deploy:samba
-```
+Both existing card types can use the new module:
 
-Defaults to `smb://10.0.0.32/config/www/household-list-intake-card.js`. Override with `HA_SMB_HOST=…`. Bump Lovelace resource `?v=` yourself (see §C).
+| Existing type                       | Dashboard behavior after migration                                                                                                                                                                                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `custom:household-list-intake-card` | Keep its `entity` and optional `title`. Pair it with a native To-do list card.                                                                                                                                                                                            |
+| `custom:household-lists-card`       | Keep its `entity`, optional `title`, and optional `hide_completed`. It displays a native To-do list and the intake card together. The native card handles completion. To uncheck a completed item, make the completed section visible by setting `hide_completed: false`. |
 
-## A. Before installing
+The original card type defaults to hiding completed items, as it did before. You can also replace it with [two separate dashboard cards](../examples/dashboard-card.yaml) for more control over layout and native list settings.
 
-1. Confirm a `todo.*` entity (often `todo.shopping_list`) in **Developer tools → States**.
-2. Confirm the native Shopping / to-do list UI works.
-3. Take a Home Assistant backup.
-4. Build locally:
+## Continue using a manual resource
 
-```bash
-npm ci
-npm run lint
-npm run typecheck
-npm test
-npm run build
-npm run test:e2e
-shasum -a 256 dist/household-list-intake-card.js
-```
+Use the [manual install instructions](../README.md#manual). To replace a deployed bundle from a Mac, mount the Home Assistant Samba `config` share first and run `npm run deploy:samba`. To mount it through the script, set `HA_SMB_HOST` to your Home Assistant hostname or IP address. Change the version query string on the resource and reload the frontend.
 
-## B. Copy the built file
+## Roll back
 
-Copy `dist/household-list-intake-card.js` to `/config/www/household-list-intake-card.js` (Samba `config` share → `www/`, or File Editor / SSH).
+1. For a Marketplace or HACS install, reinstall the previous version if it is available. If you previously installed manually, uninstall the Marketplace or HACS copy, restore your old file and resource, and restore the saved dashboard YAML if you changed it.
+2. For a manual-only install, restore the previous JavaScript file and use a fresh query string on its resource URL.
+3. Reload the frontend and check the native To-do list.
 
-## C. Register the JavaScript resource
+## Troubleshooting
 
-**Settings → Dashboards → ⋮ → Resources:**
-
-- URL: `/local/household-list-intake-card.js?v=0.3.8`
-- Type: **JavaScript module**
-
-**Migration from `household-lists-card`:** add the new resource, switch dashboard YAML to the new type, then remove the old resource/file when ready.
-
-## D. Dashboard cards
-
-Add a **native** list card (example; exact type may vary by HA version):
-
-```yaml
-type: todo-list
-entity: todo.shopping_list
-```
-
-Add the intake companion:
-
-```yaml
-type: custom:household-list-intake-card
-entity: todo.shopping_list
-title: Add to list
-```
-
-Same `entity` on both. Save. You should not see `Custom element doesn't exist`.
-
-## E. Smoke test
-
-1. Paste a multiline grocery list into the intake card; confirm preview / add.
-2. Confirm items appear on the **native** list (and the other phone) without relying on this card to show rows.
-3. Complete / remove completed using the **native** list controls only.
-4. Dark mode + iPhone keyboard: no horizontal scroll on the intake card.
-
-## F. Remote access
-
-Intake and native list both need Home Assistant reachable (home Wi‑Fi or Companion remote access: Nabu Casa or VPN). Do not expose port 8123 publicly.
-
-## G. Optional: scheduled clear of completed items
-
-Use native **Remove completed items**, or an optional automation (`examples/nightly-cleanup-automation.yaml`). The intake card never calls `todo.remove_completed_items`.
-
-## H. Updating
-
-1. Build + quality gates locally.
-2. Back up previous JS in `/config/www/`.
-3. Copy new `household-list-intake-card.js`.
-4. Bump resource `?v=`; quit/reopen Companion if cached.
-
-## I. Rollback / uninstall
-
-1. Remove the intake card from the dashboard (keep native list).
-2. Remove the resource / restore previous JS.
-3. Optionally disable nightly cleanup automation.
-4. Optionally delete the JS from `/config/www/`.
-
-## J. Troubleshooting
-
-| Symptom | Likely cause | Action |
-| --- | --- | --- |
-| `Custom element doesn't exist` | Wrong URL / old type name | Use `/local/household-list-intake-card.js?v=…` and `custom:household-list-intake-card` |
-| Paste works but items unseen | Looking at intake card only | Check the native to-do list card / Shopping list UI |
-| Offline / unauthorized | Connectivity or permissions | Confirm user can access the `todo.*` entity |
-| Stale UI after deploy | Cache | Increment `?v=` and fully quit Companion |
+| Symptom                            | Check                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Custom element doesn't exist       | Check the resource is a JavaScript module, its URL loads, and the frontend has been reloaded.                 |
+| An old card still appears          | Remove the old resource URL and reload. A tab can keep the first registration until it reloads.               |
+| The Add to list button is disabled | Check that the configured entity is available and supports adding items, and that your account can access it. |
+| Items import but aren't visible    | Open the native To-do list card or to-do panel for the same entity.                                           |

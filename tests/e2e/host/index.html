@@ -46,7 +46,7 @@
       const params = new URLSearchParams(location.search);
       if (params.get('theme') === 'dark') document.body.classList.add('dark');
 
-      const entityId = 'todo.shopping_list';
+      const entityId = 'todo.pantry';
       let items = [
         { uid: '1', summary: 'Milk', status: 'needs_action' },
         { uid: '2', summary: 'Eggs', status: 'needs_action' },
@@ -104,13 +104,20 @@
         },
       };
 
-      const card = document.createElement('household-list-intake-card');
-      card.setConfig({
-        entity: entityId,
-        title: 'Add to list',
-      });
+      const Card = customElements.get('household-list-intake-card');
+      const card = params.has('editor')
+        ? Card.getConfigElement()
+        : document.createElement('household-list-intake-card');
+      card.setConfig(
+        params.has('editor')
+          ? { type: 'custom:household-list-intake-card', grid_options: { columns: 6 } }
+          : { entity: entityId, title: 'Add to list' },
+      );
       card.hass = hass;
       document.getElementById('mount').appendChild(card);
+      card.addEventListener('config-changed', (event) => {
+        window.__editedConfig = event.detail.config;
+      });
       window.__mockHass = hass;
       window.__getItems = () => items;
     </script>

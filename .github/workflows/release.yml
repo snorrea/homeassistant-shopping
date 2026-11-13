@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to release (vMAJOR.MINOR.PATCH)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+
+jobs:
+  quality:
+    if: github.event_name == 'push' || (github.ref_type == 'tag' && inputs.tag == github.ref_name)
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: quality
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: household-list-intake-card
+          path: dist
+      - name: Verify release inputs
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          (cd dist && sha256sum --check household-list-intake-card.js.sha256)
+          npm run verify:distribution -- "$RELEASE_TAG"
+      - name: Publish bundle and generated release notes
+        run: |
+          bundle=dist/household-list-intake-card.js
+          checksum="$bundle.sha256"
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq ".[] | select(.tag_name == \"$RELEASE_TAG\") | .draft")
+
+          case "$releases" in
+            false)
+              gh release download "$RELEASE_TAG" --pattern 'household-list-intake-card.js*' --dir "$RUNNER_TEMP/published"
+              cmp "$bundle" "$RUNNER_TEMP/published/${bundle##*/}"
+              cmp "$checksum" "$RUNNER_TEMP/published/${checksum##*/}"
+              exit 0
+              ;;
+            true)
+              gh release upload "$RELEASE_TAG" "$bundle" "$checksum" --clobber
+              ;;
+            '')
+              gh release create "$RELEASE_TAG" "$bundle" "$checksum" \
+                --verify-tag --draft --generate-notes --title "$RELEASE_TAG"
+              ;;
+            *) exit 1 ;;
+          esac
+
+          gh release edit "$RELEASE_TAG" --draft=false

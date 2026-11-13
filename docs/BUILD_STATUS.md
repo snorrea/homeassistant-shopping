@@ -1,39 +1,17 @@
-# Build status — intake-only companion card
+# Build status
 
-Last updated: 2026-11-03 (preview portal tidy → `0.3.8`)
+Updated 2026-11-13 for [Marketplace distribution](https://github.com/snorrea/homeassistant-shopping/issues/1).
 
-## Verdict
+The release candidate is `0.4.0`. The build emits `dist/household-list-intake-card.js` with SHA-256 `e8fdcd882d6eb98910a74ebf394d9edcd6d5f97f6a0c3f7ab2a4e6f61c74b36d`. The bundle carries the current intake card and compatibility for the original `custom:household-lists-card` YAML.
 
-**Automated-ready.** Card is bulk paste/add only (`household-list-intake-card`). Native HA to-do list owns viewing / check-off / remove completed. Human Pi/iPhone acceptance not claimed.
+| Check                                                     | Result                                                                                                                                                   |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` | Passed. 63 unit and integration tests.                                                                                                                   |
+| `npm run build`, `npm run verify:distribution -- v0.4.0`  | Passed. Two builds were byte-identical. Verification rejected a mismatched tag.                                                                          |
+| `npm run test:e2e`                                        | 15 passed using desktop and phone-width Chromium, with the mobile-only check skipped on desktop. Local runs used the available Chromium headless binary. |
+| OpenSpec 2.0.0 strict validation                          | Passed for `build-household-lists-mvp`, `intake-only-companion-card`, and `distribute-household-list-intake`.                                            |
+| `actionlint`, `bash -n scripts/deploy-samba.sh`           | Passed.                                                                                                                                                  |
+| Home Assistant Core 2026.11.0                             | Verified the manual upgrade from 0.3.8, both YAML types, native Local To-do data, the editor, and concurrent list changes on a disposable instance.      |
+| Marketplace Core 2026.11.0                                | With local release fixtures, verified first install and upgrade of the bundle and checksum, and confirmed the same dashboard resource was updated.       |
 
-## Artifact
-
-| Item | Value |
-| --- | --- |
-| Version | `0.3.8` |
-| Element | `household-list-intake-card` |
-| Bundle | `dist/household-list-intake-card.js` |
-| SHA-256 | `0de90702b749323b6f5e56aa2de223775ada9a46d554a7aa4fca8e81225a4854` |
-
-## Quality loop (4/4 complete — stopped)
-
-| Pass | Version | Highlights |
-| --- | --- | --- |
-| 1 | `0.3.3` | Slim types; incomplete summaries only; privatize adapter helpers |
-| 2 | `0.3.4` | `canCreateItems()`; Lit update deferral |
-| 3 | `0.3.5` | `todo-id` module; drop idle/unused preview field/dead CSS |
-| 4 | `0.3.6` | Drop unread `ImportProgress.remaining`, unused dedupe array, `friendly_name` |
-
-Further extraction of the Lit card into controllers would be overengineering for this MVP.
-
-## Quality gates
-
-```text
-npm run lint && npm run typecheck && npm test && npm run build && npm run test:e2e
-# → 52 unit/integration + 9 e2e passed
-```
-
-## Redeploy
-
-1. `npm run deploy:samba`
-2. Resource `/local/household-list-intake-card.js?v=0.3.8`
+Public release, HACS validation against the public repository, real GitHub-backed Marketplace and HACS installation, and catalog submission remain pending. Follow the [release guide](RELEASING.md). The browser matrix covers a phone-width viewport. Physical Companion devices were outside the test setup.

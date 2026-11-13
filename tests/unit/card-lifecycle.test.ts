@@ -23,9 +23,7 @@ describe('HouseholdListIntakeCard lifecycle', () => {
   });
 
   it('validates setConfig and loads without rendering list rows', async () => {
-    const backend = createBackend([
-      { uid: '1', summary: 'Milk', status: 'needs_action' },
-    ]);
+    const backend = createBackend([{ uid: '1', summary: 'Milk', status: 'needs_action' }]);
     const hass = createFakeHass(ENTITY, backend);
     card.setConfig({ entity: ENTITY, title: 'Add groceries' });
     card.hass = hass;
@@ -41,16 +39,20 @@ describe('HouseholdListIntakeCard lifecycle', () => {
     expect(() => card.setConfig({ entity: 'sensor.temp' })).toThrow(/todo/i);
   });
 
-  it('stub config omits hide_completed', () => {
-    const stub = HouseholdListIntakeCard.getStubConfig();
-    expect(stub.entity).toMatch(/^todo\./);
+  it('suggests a writable to-do list without assuming a shopping list', () => {
+    const hass = createFakeHass('todo.pantry', createBackend());
+    hass.states['todo.read_only'] = {
+      entity_id: 'todo.read_only',
+      state: '0',
+      attributes: { supported_features: 0 },
+    };
+    const stub = HouseholdListIntakeCard.getStubConfig(hass, ['todo.read_only', 'sensor.temp']);
+    expect(stub.entity).toBe('todo.pantry');
     expect('hide_completed' in stub).toBe(false);
   });
 
   it('releases subscription on disconnect', async () => {
-    const backend = createBackend([
-      { uid: '1', summary: 'Milk', status: 'needs_action' },
-    ]);
+    const backend = createBackend([{ uid: '1', summary: 'Milk', status: 'needs_action' }]);
     const hass = createFakeHass(ENTITY, backend);
     card.setConfig({ entity: ENTITY });
     card.hass = hass;
