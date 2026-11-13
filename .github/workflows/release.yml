@@ -18,7 +18,11 @@ concurrency:
 
 jobs:
   quality:
-    if: github.event_name == 'push' || (github.ref_type == 'tag' && inputs.tag == github.ref_name)
+    # Tag push always runs. Manual recovery must select the tag as the workflow ref
+    # and enter the same tag so RELEASE_TAG matches github.ref_name.
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.tag == github.ref_name)
     uses: ./.github/workflows/ci.yml
 
   publish:
@@ -28,12 +32,13 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ github.ref_name }}
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

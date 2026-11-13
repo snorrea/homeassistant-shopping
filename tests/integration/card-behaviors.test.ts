@@ -250,12 +250,14 @@ describe('intake card mandatory behaviors', () => {
     backend.items.push({ uid: '2', summary: 'Bread', status: 'needs_action' });
     const list = hass.callWS;
     hass.callWS = async (message) => {
+      // Stale subscribe payloads during the confirm recheck must not win over listItems.
       for (const sub of backend.subscribers) sub({ items: previous });
       return list(message);
     };
     confirmButton().click();
     await settle();
     expect(card.shadowRoot?.querySelector('dialog')?.textContent).toMatch(/list changed/i);
+    expect(card.shadowRoot?.querySelector('.preview li')?.textContent).toBe('Butter');
     expect(backend.items.map((item) => item.summary)).toEqual(['Milk', 'Bread']);
   });
 

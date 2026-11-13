@@ -2,7 +2,7 @@
 
 Updated 2026-11-13 for [Marketplace distribution](https://github.com/snorrea/homeassistant-shopping/issues/1).
 
-The release candidate is `0.4.0`. The build emits `dist/household-list-intake-card.js` with SHA-256 `e8fdcd882d6eb98910a74ebf394d9edcd6d5f97f6a0c3f7ab2a4e6f61c74b36d`. The bundle carries the current intake card and compatibility for the original `custom:household-lists-card` YAML.
+The release candidate is `0.4.0`. The build emits `dist/household-list-intake-card.js` with SHA-256 `8c20efe4c1f375878bb703706dbb46f75ed05231680ece94638bbd13a409e0f2`. The bundle carries the current intake card and compatibility for the original `custom:household-lists-card` YAML.
 
 | Check                                                     | Result                                                                                                                                                   |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -10,7 +10,7 @@ The release candidate is `0.4.0`. The build emits `dist/household-list-intake-ca
 | `npm run build`, `npm run verify:distribution -- v0.4.0`  | Passed. Two builds were byte-identical. Verification rejected a mismatched tag.                                                                          |
 | `npm run test:e2e`                                        | 15 passed using desktop and phone-width Chromium, with the mobile-only check skipped on desktop. Local runs used the available Chromium headless binary. |
 | OpenSpec 2.0.0 strict validation                          | Passed for `build-household-lists-mvp`, `intake-only-companion-card`, and `distribute-household-list-intake`.                                            |
-| `actionlint`, `bash -n scripts/deploy-samba.sh`           | Passed.                                                                                                                                                  |
+| `actionlint`                                              | Passed.                                                                                                                                                  |
 | Home Assistant Core 2026.11.0                             | Verified the manual upgrade from 0.3.8, both YAML types, native Local To-do data, the editor, and concurrent list changes on a disposable instance.      |
 | Marketplace Core 2026.11.0                                | With local release fixtures, verified first install and upgrade of the bundle and checksum, and confirmed the same dashboard resource was updated.       |
 

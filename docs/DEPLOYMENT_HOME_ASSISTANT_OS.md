@@ -22,7 +22,7 @@ The original card type defaults to hiding completed items, as it did before. You
 
 ## Continue using a manual resource
 
-Use the [manual install instructions](../README.md#manual). To replace a deployed bundle from a Mac, mount the Home Assistant Samba `config` share first and run `npm run deploy:samba`. To mount it through the script, set `HA_SMB_HOST` to your Home Assistant hostname or IP address. Change the version query string on the resource and reload the frontend.
+Use the [manual install instructions](../README.md#manual). Build or download `household-list-intake-card.js`, copy it to `/config/www/`, bump the resource URL query string, and reload the frontend.
 
 ## Roll back
 
