@@ -32,9 +32,7 @@ describe('todo adapter', () => {
   });
 
   it('subscribes, receives snapshots, and unsubscribes', async () => {
-    const backend = createBackend([
-      { uid: '1', summary: 'Milk', status: 'needs_action' },
-    ]);
+    const backend = createBackend([{ uid: '1', summary: 'Milk', status: 'needs_action' }]);
     const hass = createFakeHass(ENTITY, backend);
     const seen: number[] = [];
     const handle = await subscribeItems(
@@ -59,9 +57,7 @@ describe('todo adapter', () => {
   });
 
   it('falls back to list when subscribe is unavailable', async () => {
-    const backend = createBackend([
-      { uid: '1', summary: 'Milk', status: 'needs_action' },
-    ]);
+    const backend = createBackend([{ uid: '1', summary: 'Milk', status: 'needs_action' }]);
     backend.rejectSubscribe = true;
     const hass = createFakeHass(ENTITY, backend);
     const onItems = vi.fn();
@@ -72,9 +68,7 @@ describe('todo adapter', () => {
   });
 
   it('lists via websocket and get_items fallback', async () => {
-    const backend = createBackend([
-      { uid: '1', summary: 'Bread', status: 'needs_action' },
-    ]);
+    const backend = createBackend([{ uid: '1', summary: 'Bread', status: 'needs_action' }]);
     const hass = createFakeHass(ENTITY, backend);
     await expect(listItems(hass, ENTITY)).resolves.toEqual([
       { uid: '1', summary: 'Bread', status: 'needs_action' },
@@ -101,6 +95,21 @@ describe('todo adapter', () => {
       false,
       true,
     ]);
+  });
+
+  it('uses the Home Assistant service response envelope if the list command returns no items', async () => {
+    const hass = createFakeHass(ENTITY, createBackend());
+    hass.callWS = vi.fn();
+    hass.callService = vi.fn().mockResolvedValue({
+      context: { id: 'test' },
+      response: { [ENTITY]: { items: [{ summary: 'Rugbrød', status: 'needs_action' }] } },
+    });
+    await expect(listItems(hass, ENTITY)).resolves.toEqual([
+      { summary: 'Rugbrød', status: 'needs_action' },
+    ]);
+
+    hass.callService = vi.fn().mockResolvedValue({ response: { [ENTITY]: {} } });
+    await expect(listItems(hass, ENTITY)).rejects.toMatchObject({ code: 'subscribe_failed' });
   });
 
   it('get_items without status filter would omit completed (HA default)', async () => {

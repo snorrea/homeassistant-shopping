@@ -3,13 +3,14 @@ import { importStoppedMessage } from '../util/format.js';
 
 export interface RunImportHooks {
   addItem: (summary: string) => Promise<void>;
+  hasDuplicate?: (summary: string) => boolean;
   /** Return true when the card instance / generation / connection is no longer valid. */
   isStale: () => boolean;
   onProgress: (progress: ImportProgress) => void;
 }
 
 export type RunImportResult =
-  | { status: 'ok'; confirmed: number }
+  | { status: 'ok'; confirmed: number; skipped: number }
   | { status: 'stale'; confirmed: number; remaining: string[] }
   | {
       status: 'failed';
@@ -32,16 +33,16 @@ export async function runSequentialImport(
   hooks: RunImportHooks,
 ): Promise<RunImportResult> {
   if (candidates.length === 0) {
-    return { status: 'ok', confirmed: 0 };
+    return { status: 'ok', confirmed: 0, skipped: 0 };
   }
 
-  const remaining = [...candidates];
   let confirmed = 0;
+  let skipped = 0;
   const total = candidates.length;
   const stale = (fromIndex: number): RunImportResult => ({
     status: 'stale',
     confirmed,
-    remaining: remaining.slice(fromIndex).filter(Boolean),
+    remaining: candidates.slice(fromIndex),
   });
 
   hooks.onProgress(progress(0, total, 0));
@@ -51,14 +52,18 @@ export async function runSequentialImport(
 
     hooks.onProgress(progress(i + 1, total, confirmed));
 
+    const candidate = candidates[i]!;
+    if (hooks.hasDuplicate?.(candidate)) {
+      skipped += 1;
+      continue;
+    }
     try {
-      await hooks.addItem(candidates[i]!);
+      await hooks.addItem(candidate);
       confirmed += 1;
-      remaining[i] = '';
       if (hooks.isStale()) return stale(i + 1);
     } catch (err) {
       if (hooks.isStale()) return stale(i);
-      const failed = remaining.slice(i).filter(Boolean);
+      const failed = candidates.slice(i);
       const detail = err instanceof Error ? err.message : '';
       return {
         status: 'failed',
@@ -72,5 +77,5 @@ export async function runSequentialImport(
   }
 
   if (hooks.isStale()) return stale(candidates.length);
-  return { status: 'ok', confirmed };
+  return { status: 'ok', confirmed, skipped };
 }

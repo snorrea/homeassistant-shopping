@@ -1,15 +1,9 @@
-# Companion layout: native list + intake card on the same view.
-#
-# 1) Native Home Assistant shopping / to-do list (view, check off, remove completed):
-# type: todo-list
-# entity: todo.shopping_list
-#
-# 2) This intake companion (bulk paste only):
-type: custom:household-list-intake-card
-entity: todo.shopping_list
-title: Add to list
-# If this card was added earlier, the dashboard may have saved a fixed height
-# (grid_options.rows: 3). Set rows to auto so the section follows the card.
-grid_options:
-  columns: 12
-  rows: auto
+# Paste the stack into a dashboard card's YAML editor.
+# Use the same todo entity for both cards.
+type: vertical-stack
+cards:
+  - type: todo-list
+    entity: todo.pantry
+  - type: custom:household-list-intake-card
+    entity: todo.pantry
+    title: Add to pantry
