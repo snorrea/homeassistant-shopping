@@ -1,5 +1,13 @@
 # Build status
 
+## Paste & Shop (v0.6.0)
+
+The Marketplace name and card picker now use Paste & Shop. The SVG icon ships inside `dist/household-list-intake-card.js`. Both YAML types and the release filename are unchanged.
+
+- `npm run build`, `npm run verify:distribution -- v0.6.0`, `eslint . --max-warnings 0` and `vitest run` passed (72 tests).
+- `playwright test --config playwright.local.ts --workers=2 --output artifacts/paste-shop-qa` passed 17 checks on desktop and phone-width Edge. One mobile-only test was skipped on desktop. The local config selected Edge and port 4197.
+- `openspec validate --changes --strict` passed all five changes. Browser checks used a mock dashboard. No live HA migration is required.
+
 ## Development dependencies
 
 The combined Dependabot changes use Vitest 5 and Vite 6.4.6. The local build produced the same JavaScript SHA-256 as the published v0.5.0 asset. Runtime dependencies are unchanged. The privacy check recognizes Dependabot's exact public sign-off in commit messages only.

@@ -1,7 +1,7 @@
 {
   "name": "household-list-intake-card",
-  "version": "0.5.0",
-  "description": "Home Assistant Lovelace intake companion for bulk shopping-list paste import",
+  "version": "0.6.0",
+  "description": "Paste & Shop turns each line you type or paste into a separate Home Assistant shopping list item.",
   "license": "MIT",
   "type": "module",
   "private": true,

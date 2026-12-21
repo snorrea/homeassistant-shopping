@@ -1,4 +1,4 @@
-# Release Household List Intake
+# Release Paste & Shop
 
 ## Before your first push from each clone
 

@@ -29,10 +29,14 @@ export const cardStyles = css`
   }
 
   .header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     margin-bottom: var(--hl-gap);
   }
 
   h2 {
+    overflow-wrap: anywhere;
     margin: 0;
     font-size: 1.15rem;
     font-weight: 600;

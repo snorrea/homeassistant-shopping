@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 const shotDir = resolve('artifacts/screenshots');
 mkdirSync(shotDir, { recursive: true });
 
-test.describe('household list intake card', () => {
+test.describe('Paste & Shop', () => {
   test('bulk import with preview', async ({ page }, testInfo) => {
     await page.goto('/');
     const card = page.locator('household-list-intake-card');
@@ -81,9 +81,19 @@ test.describe('household list intake card', () => {
       await import(secondUrl);
       return (Reflect.get(window, 'customCards') as { type: string }[]).filter(
         (item) => item.type === 'household-list-intake-card',
-      ).length;
+      );
     });
-    expect(entries).toBe(1);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      name: 'Paste & Shop',
+      description: expect.stringContaining('Each line'),
+    });
+    const icon = page.locator('household-list-intake-card .header img');
+    await expect(icon).toHaveAttribute('alt', '');
+    await expect(icon).toHaveAttribute('src', /^data:image\/svg/);
+    await expect
+      .poll(() => icon.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
   });
 
   test('preview contains keyboard focus and Escape restores it', async ({ page }, testInfo) => {

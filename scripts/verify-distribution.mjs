@@ -12,7 +12,7 @@ const pkg = JSON.parse(read('package.json'));
 const lock = JSON.parse(read('package-lock.json'));
 const checksumFile = `${manifest.filename}.sha256`;
 
-assert.equal(manifest.name, 'Household List Intake');
+assert.equal(manifest.name, 'Paste & Shop');
 assert.equal(manifest.filename, 'household-list-intake-card.js');
 assert.match(manifest.homeassistant, /^\d{4}\.\d{1,2}\.\d+$/);
 assert.equal(lock.version, pkg.version, 'Package and lockfile versions must match');

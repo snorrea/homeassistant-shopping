@@ -1,14 +1,20 @@
-# Household List Intake
+![Paste & Shop. One paste. One checkbox per line.](docs/images/paste-shop.png)
 
-Paste a shopping list from a recipe, note, or chat into Home Assistant in one go. Household List Intake is a dashboard card that works alongside Home Assistant's native To-do list card.
+# Paste & Shop
 
-| Paste a list                                                                | Review before importing                                                                 |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| ![Household List Intake with a sample grocery list](docs/images/intake.png) | ![Dark theme import preview with one duplicate skipped](docs/images/import-preview.png) |
+**Twelve ingredients shouldn’t take twelve taps on Add.**
 
-- Paste bullets, numbered lists, checkboxes, or one item per line.
-- Review a batch before adding it. The card skips duplicate names already on the active list and lets you include them when you need to.
-- Use the same list with other people in Home Assistant. The configured to-do provider stores the items and controls access. The card runs in your browser and uses your signed-in Home Assistant session.
+Copy the ingredients from a recipe, paste them into Home Assistant and confirm. Each line becomes a separate shopping list item you can check off. Already have milk on the list? Paste & Shop skips the duplicate.
+
+- **Type or paste one item per line.** Bullets, numbers and checkboxes are welcome. Quantities stay with the item.
+- **Review a batch before adding.** See what’s new and how many duplicates were skipped. Want the extras? Turn on **Allow duplicates**.
+- **Shop together.** Use your existing Home Assistant shopping list. Everyone with edit access can check off items in the native To-do list card.
+
+| One paste                                                               | Review the new items                                                                |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| ![Paste three shopping items into Paste & Shop](docs/images/intake.png) | ![Preview two new items with one duplicate skipped](docs/images/import-preview.png) |
+
+Already using **Household List Intake**? Update in place. Your dashboard configuration and shopping list stay the same.
 
 ## Requirements
 
@@ -23,20 +29,20 @@ Choose the control language in the card editor. Pasted items support Unicode and
 ### Home Assistant Marketplace
 
 1. In Home Assistant 2026.11 or later, open **Settings → Marketplace** and select **Add from link**. Connect your GitHub account if prompted.
-2. Enter `https://github.com/snorrea/homeassistant-shopping`, open **Household List Intake**, and select **Install**.
+2. Enter `https://github.com/snorrea/homeassistant-shopping`, open **Paste & Shop**, and select **Install**.
 3. Reload Home Assistant in your browser or reopen the Companion app. If Home Assistant asks for a restart to serve dashboard resources, follow the prompt.
-4. In dashboard edit mode, choose **Add card → Household List Intake** and select your to-do entity. Add a native **To-do list** card with the same entity to view and check off items.
+4. In dashboard edit mode, choose **Add card → Paste & Shop** and select your to-do entity. Add a native **To-do list** card with the same entity to view and check off items.
 
 ### HACS
 
-On older Home Assistant versions with HACS installed, open **HACS → ⋮ → Custom repositories**. Add the same repository URL and choose **Dashboard**. Download **Household List Intake**, reload the frontend, and add the card to your dashboard.
+On older Home Assistant versions with HACS installed, open **HACS → ⋮ → Custom repositories**. Add the same repository URL and choose **Dashboard**. Download **Paste & Shop**, reload the frontend, and add the card to your dashboard.
 
 ### Manual
 
 1. Download `household-list-intake-card.js` from [GitHub Releases](https://github.com/snorrea/homeassistant-shopping/releases), or build it from source.
 2. Copy it to `/config/www/household-list-intake-card.js`. If you created `www` for the first time, restart Home Assistant so it serves the directory at `/local/`.
-3. Under **Settings → Dashboards → ⋮ → Resources**, add `/local/household-list-intake-card.js?v=0.5.0` as a **JavaScript module**. Use the downloaded version in `?v=` and update it whenever you replace the file. For YAML-managed resources, add the same URL with `type: module` under `lovelace.resources`.
-4. Reload the frontend, then add **Household List Intake** from the card picker.
+3. Under **Settings → Dashboards → ⋮ → Resources**, add `/local/household-list-intake-card.js?v=0.6.0` as a **JavaScript module**. Use the downloaded version in `?v=` and update it whenever you replace the file. For YAML-managed resources, add the same URL with `type: module` under `lovelace.resources`.
+4. Reload the frontend, then add **Paste & Shop** from the card picker.
 
 See the [migration and rollback guide](docs/DEPLOYMENT_HOME_ASSISTANT_OS.md) if you already load either card from `/local/`.
 

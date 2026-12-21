@@ -1,3 +1,4 @@
+import manifest from '../hacs.json';
 import { HouseholdListIntakeCard } from './household-list-intake-card.js';
 import { LegacyHouseholdListsCard } from './legacy-household-lists-card.js';
 import { CARD_VERSION, ELEMENT_NAME, LEGACY_ELEMENT_NAME } from './types.js';
@@ -16,14 +17,15 @@ win.customCards ??= [];
 if (!win.customCards.some((card) => card.type === ELEMENT_NAME)) {
   win.customCards.push({
     type: ELEMENT_NAME,
-    name: 'Household List Intake',
-    description: 'Paste several items into a Home Assistant to-do list at once.',
+    name: manifest.name,
+    description:
+      'Type or paste your shopping list. Each line becomes a separate item you can check off.',
     preview: true,
     documentationURL: 'https://github.com/snorrea/homeassistant-shopping',
   });
 
   console.info(
-    `%c Household List Intake %c v${CARD_VERSION} `,
+    `%c ${manifest.name} %c v${CARD_VERSION} `,
     'color:#fff;background:#03a9f4;font-weight:700',
     'color:#03a9f4;background:transparent',
   );

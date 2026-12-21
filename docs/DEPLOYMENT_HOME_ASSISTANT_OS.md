@@ -6,7 +6,7 @@ Home Assistant stores your list items in the existing `todo.*` entity. Switching
 
 1. Save a copy of your dashboard YAML and the old JavaScript file so you can roll back.
 2. Remove the existing manual resource from **Settings → Dashboards → ⋮ → Resources** or from `lovelace.resources`. Check for both `/local/household-list-intake-card.js` and the original `/local/household-lists-card.js`, including URLs with a version query string. If the old resource was configured under `frontend.extra_module_url`, remove it there and restart Home Assistant.
-3. Install Household List Intake from Marketplace or HACS. With UI-managed resources, the installer adds its own JavaScript module URL. With YAML-managed resources, add the URL for your installer as a `module` resource and update its version query string on upgrade.
+3. Install Paste & Shop from Marketplace or HACS. With UI-managed resources, the installer adds its own JavaScript module URL. With YAML-managed resources, add the URL for your installer as a `module` resource and update its version query string on upgrade.
    - Marketplace uses `/local/community/homeassistant-shopping/household-list-intake-card.js`.
    - HACS uses `/hacsfiles/homeassistant-shopping/household-list-intake-card.js`.
 4. Fully reload the dashboard or quit and reopen the Companion app. Check that there is one resource for the card and test a paste against the same `todo.*` entity.

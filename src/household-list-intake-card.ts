@@ -32,6 +32,7 @@ import {
   type TodoItem,
 } from './types.js';
 import { createCardEditor } from './ui/card-editor.js';
+import basketIcon from './ui/paste-shop.svg?inline';
 import { cardStyles } from './ui/styles.js';
 import {
   addedCountMessage,
@@ -474,6 +475,7 @@ export class HouseholdListIntakeCard extends LitElement {
     return html`
       <div lang=${this._config?.language ?? 'en'} class="card" role="region" aria-label=${title}>
         <div class="header">
+          <img src=${basketIcon} alt="" width="32" height="32" />
           <h2>${title}</h2>
         </div>
 
