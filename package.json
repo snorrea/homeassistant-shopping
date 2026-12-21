@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "privacy": "node --test scripts/privacy.test.mjs && node scripts/privacy.mjs",
     "build": "tsc --noEmit && vite build",
     "verify:distribution": "node scripts/verify-distribution.mjs",
     "lint": "eslint . --max-warnings 0",

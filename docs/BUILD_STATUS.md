@@ -1,6 +1,10 @@
 # Build status
 
-## Configurable control language (unreleased)
+## Repository privacy
+
+`npm run privacy` checks the committed history and runs the privacy tests. Follow [the release guide](RELEASING.md) to enable the local hook on each clone. No dashboard resource update is required.
+
+## Configurable control language (v0.5.0)
 
 The editor and YAML support six languages. English remains the default. The local artifact is `dist/household-list-intake-card.js`.
 

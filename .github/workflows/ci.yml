@@ -11,10 +11,29 @@ permissions:
   contents: read
 
 jobs:
-  quality:
+  privacy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/privacy.test.mjs
+      - name: Check all commits reachable from the proposed revision
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/privacy.mjs "$REVISION"
+
+  quality:
+    needs: privacy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

@@ -1,14 +1,26 @@
 # Release Household List Intake
 
-## Prepare the repository
+## Before your first push from each clone
 
-Marketplace and HACS read public GitHub repositories. Before changing visibility, review the Git history and issue and pull request content. Earlier revisions of this project contain a private LAN address and local-machine commit metadata. A clean public copy can be used if the existing history needs to stay private. Update the repository links before publishing from a different URL.
+Use the no-reply address shown in [GitHub email settings](https://github.com/settings/emails). Enable **Keep my email addresses private** for commits and merges made on GitHub. Set the same address for this clone and enable the privacy hook after reviewing it. Check for existing hooks first if you already use a hook manager.
+
+```sh
+git config --local user.email "YOUR_ID+YOUR_USERNAME@users.noreply.github.com"
+git config --local core.hooksPath .githooks
+npm run privacy
+```
+
+The hook needs Node.js and a full clone. It checks outgoing history, including files deleted in later commits. Use `git show <object-id>` locally to inspect a finding. Never paste that output into a public issue. Fix every affected commit before pushing. If a credential was published, revoke it immediately.
+
+GitHub push protection covers supported secrets. The local hook also checks commit identities, private IPv4 addresses, personal paths, emails and common credential formats. Use loopback addresses and example.com for examples. CI checks pull requests and release history but runs after upload. Inspect screenshots and binary files manually. Neither check guarantees that private data will be caught.
+
+Marketplace and HACS read public GitHub repositories. Publish from a clean checkout. Never merge an old copy of the history back into the repository.
 
 Set a GitHub description such as **Bulk paste import for Home Assistant to-do lists** and add the topics `home-assistant`, `hacs`, `lovelace`, and `todo`. Keep Issues enabled. The [Marketplace validation workflow](../.github/workflows/marketplace.yml) runs on public repositories. [Repository requirements](https://contributors.home-assistant.io/marketplace/reference/repository-structure/)
 
 ## Publish a release
 
-1. Set the next version in `package.json` and `package-lock.json` with `npm version <version> --no-git-tag-version`. Merge the version and release changes to `main`.
+1. Set the next version in `package.json` and `package-lock.json` with `npm version <version> --no-git-tag-version`. Merge the version and release changes to `main` through a pull request after privacy and quality checks pass.
 2. Tag that commit and push the tag. For the first release, use `git tag v0.4.0` and `git push origin v0.4.0`.
 3. The **Release** workflow runs the CI checks on that commit, verifies the tag matches the build, and publishes the standalone JS and SHA-256 checksum. GitHub generates release notes from the changes. The workflow uploads both assets to a draft before publishing it. A successful run triggers Marketplace validation when the repository is public.
 4. Check the release's JS and checksum assets. To recover an interrupted run, rerun the failed job or run **Release** from the Actions tab: choose **Use workflow from → Tags → vX.Y.Z**, enter that same tag, and run. Dispatching from a branch with only the tag input is ignored.

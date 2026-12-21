@@ -31,7 +31,6 @@ jobs:
     permissions:
       contents: write
     env:
-      GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
@@ -55,6 +54,8 @@ jobs:
           (cd dist && sha256sum --check household-list-intake-card.js.sha256)
           npm run verify:distribution -- "$RELEASE_TAG"
       - name: Publish bundle and generated release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           bundle=dist/household-list-intake-card.js
           checksum="$bundle.sha256"

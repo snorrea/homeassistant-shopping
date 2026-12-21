@@ -11,3 +11,14 @@ test-results/
 !.env.example
 .vite/
 artifacts/
+*.bundle
+*.pem
+*.key
+*.p12
+*.pfx
+.storage/
+secrets.yaml
+secrets.yml
+ha_desktop
+id_rsa
+id_ed25519
