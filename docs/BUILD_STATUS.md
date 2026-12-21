@@ -1,5 +1,16 @@
 # Build status
 
+## Configurable control language (unreleased)
+
+The editor and YAML support six languages. English remains the default. The local artifact is `dist/household-list-intake-card.js`.
+
+- `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` (72 tests), `npm run build` and `npm run verify:distribution` passed with LF line endings for the license.
+- `openspec validate --changes --strict` passed all five changes.
+- `playwright test --config playwright.local.ts --workers=2 --output artifacts/edge-run` passed 17 tests with one mobile-only test skipped on desktop. The temporary config used headless Edge on port 4197 with the repository's desktop and phone-width projects.
+- No live Home Assistant deployment or physical device test. Native-speaker review is still welcome.
+
+## Previous release checks
+
 Updated 2026-11-13 for [Marketplace distribution](https://github.com/snorrea/homeassistant-shopping/issues/1).
 
 The release candidate is `0.4.0`. The build emits `dist/household-list-intake-card.js` with SHA-256 `8c20efe4c1f375878bb703706dbb46f75ed05231680ece94638bbd13a409e0f2`. The bundle carries the current intake card and compatibility for the original `custom:household-lists-card` YAML.

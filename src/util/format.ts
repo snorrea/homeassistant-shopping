@@ -1,20 +1,22 @@
-/** Pluralize a counted noun: `item` / `items`. */
-export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
-  return count === 1 ? singular : plural;
-}
+import { messages } from '../i18n.js';
 
-export function addedCountMessage(count: number, skipped = 0): string {
-  const added = `Added ${count} ${pluralize(count, 'item')}.`;
+export function addedCountMessage(count: number, skipped = 0, t = messages()): string {
+  const added = t.added(count);
   if (skipped === 0) return added;
-  return `${added} Skipped ${skipped} ${pluralize(skipped, 'duplicate')} already on the list.`;
+  return `${added} ${t.alreadyListed(skipped)}`;
 }
 
-export function interruptedImportMessage(confirmed: number): string {
-  if (confirmed <= 0) return 'Import interrupted.';
-  return `Import interrupted after ${confirmed} confirmed ${pluralize(confirmed, 'add')}. Refresh may show items that already saved.`;
+export function interruptedImportMessage(confirmed: number, t = messages()): string {
+  if (confirmed <= 0) return t.interrupted;
+  return `${t.interruptedAfter(confirmed)} ${t.refresh}`;
 }
 
-export function importStoppedMessage(confirmed: number, total: number, detail?: string): string {
-  if (detail) return `Import stopped after ${confirmed} of ${total}: ${detail}`;
-  return `Import stopped after ${confirmed} of ${total}. Refresh may show items that already saved.`;
+export function importStoppedMessage(
+  confirmed: number,
+  total: number,
+  detail?: string,
+  t = messages(),
+): string {
+  if (detail) return `${t.stopped(confirmed, total)}: ${detail}`;
+  return `${t.stopped(confirmed, total)}. ${t.refresh}`;
 }

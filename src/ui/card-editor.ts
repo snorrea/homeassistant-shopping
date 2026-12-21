@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { cardTitle, isTodoEntityId } from '../domain/card-config.js';
+import { languages, messages, resolveLanguage } from '../i18n.js';
+import { isTodoEntityId } from '../domain/card-config.js';
 import { canCreateItems, isAvailableTodoState } from '../ha/todo-adapter.js';
 import { ELEMENT_NAME, LEGACY_ELEMENT_NAME } from '../types.js';
 import type { HomeAssistant, LegacyHouseholdListsCardConfig } from '../types.js';
@@ -59,8 +60,14 @@ class HouseholdListCardEditor extends LitElement {
     );
   }
 
+  protected override willUpdate(): void {
+    this.lang = resolveLanguage(this._config.language);
+  }
+
   override render() {
     const { entity, title, type, hide_completed: hideCompleted } = this._config;
+    const language = resolveLanguage(this._config.language);
+    const t = messages(language);
     const entities = Object.keys(this.hass?.states ?? {})
       .filter(isTodoEntityId)
       .sort();
@@ -69,7 +76,7 @@ class HouseholdListCardEditor extends LitElement {
 
     return html`
       <label>
-        <span id="todo-label">To-do list</span>
+        <span id="todo-label">${t.list}</span>
         <select
           aria-labelledby="todo-label"
           required
@@ -77,35 +84,44 @@ class HouseholdListCardEditor extends LitElement {
           @change=${(event: Event) =>
             this._change({ entity: (event.target as HTMLSelectElement).value })}
         >
-          <option value="" disabled>Select a to-do list</option>
+          <option value="" disabled>${t.choose}</option>
           ${entities.map((id) => {
             const state = this.hass?.states[id];
             const name = state?.attributes.friendly_name;
             const hint = !isAvailableTodoState(state)
-              ? ' — unavailable'
+              ? ` — ${t.unavailable}`
               : this.hass && !canCreateItems(this.hass, id)
-                ? ' — read-only'
+                ? ` — ${t.readOnly}`
                 : '';
-            return html`<option value=${id}>
-              ${name ? `${name} (${id})` : id}${hint}
-            </option>`;
+            return html`<option value=${id}>${name ? `${name} (${id})` : id}${hint}</option>`;
           })}
         </select>
       </label>
-      ${
-        entities.length === 0
-          ? html`<span role="status">Add a to-do list in Home Assistant first.</span>`
-          : nothing
-      }
+      ${entities.length === 0 ? html`<span role="status">${t.createList}</span>` : nothing}
       <label>
-        Title (optional)
+        ${t.title}
         <input
           type="text"
-          placeholder=${legacy ? 'Shopping' : cardTitle(undefined)}
+          placeholder=${legacy ? t.shopping : t.add}
           .value=${title ?? ''}
           @change=${(event: Event) =>
             this._change({ title: (event.target as HTMLInputElement).value })}
         />
+      </label>
+      <label>
+        <span id="language-label">${t.language}</span>
+        <select
+          aria-labelledby="language-label"
+          @change=${(event: Event) =>
+            this._change({ language: resolveLanguage((event.target as HTMLSelectElement).value) })}
+        >
+          ${Object.entries(languages).map(
+            ([code, name]) =>
+              html`<option lang=${code} value=${code} .selected=${language === code}>
+                ${name}
+              </option>`,
+          )}
+        </select>
       </label>
       ${
         legacy
@@ -116,7 +132,7 @@ class HouseholdListCardEditor extends LitElement {
                 @change=${(event: Event) =>
                   this._change({ hide_completed: (event.target as HTMLInputElement).checked })}
               />
-              Hide completed items
+              ${t.hideCompleted}
             </label>`
           : nothing
       }

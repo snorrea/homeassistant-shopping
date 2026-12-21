@@ -16,7 +16,7 @@ Paste a shopping list from a recipe, note, or chat into Home Assistant in one go
 - A writable `todo.*` entity, such as a Local To-do or Shopping list. The card needs permission to read the list and add items.
 - Dashboard editing access. For automatic resource setup, use a dashboard with resources managed in the UI.
 
-The card's controls are in English. Pasted items support Unicode and keep their original text.
+Choose the control language in the card editor. Pasted items support Unicode and keep their original text.
 
 ## Install
 
@@ -42,18 +42,21 @@ See the [migration and rollback guide](docs/DEPLOYMENT_HOME_ASSISTANT_OS.md) if 
 
 ## Configure
 
-The card editor offers a to-do entity selector and an optional title. The same settings are available in YAML.
+The card editor offers a to-do entity selector, a language selector and an optional title. The same settings are available in YAML.
 
 ```yaml
 type: custom:household-list-intake-card
 entity: todo.pantry
-title: Add to pantry
+language: nb
 ```
 
-| Option   | Required | Description                                   |
-| -------- | -------- | --------------------------------------------- |
-| `entity` | Yes      | The `todo.*` entity that receives the items   |
-| `title`  | No       | The card heading. Defaults to **Add to list** |
+| Option     | Required | Description                                                                                                        |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `entity`   | Yes      | The `todo.*` entity that receives the items                                                                        |
+| `title`    | No       | The card heading. Defaults to **Add to list** in the selected language                                             |
+| `language` | No       | English (`en`, default), French (`fr`), German (`de`), Norwegian Bokmål (`nb`), Icelandic (`is`) or Faroese (`fo`) |
+
+The example displays **Legg til i listen**. The language applies to this card’s editor, controls and feedback, including when using the legacy `custom:household-lists-card` type. Unsupported values fall back to English. Custom titles, list names and messages sent by Home Assistant are preserved. The native To-do list card follows Home Assistant’s language.
 
 Use the native To-do list card's **Hide completed items** setting to control which items it shows. Completed items can be added again. The [example dashboard](examples/dashboard-card.yaml) includes both cards.
 

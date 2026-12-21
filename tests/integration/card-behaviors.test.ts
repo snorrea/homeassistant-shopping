@@ -55,6 +55,58 @@ describe('intake card mandatory behaviors', () => {
     return card.shadowRoot!.querySelector<HTMLButtonElement>('dialog button.primary')!;
   }
 
+  it.each([
+    ['en', 'Add to list', 'Confirm import', 'Added 1 item.'],
+    ['fr', 'Ajouter à la liste', 'Confirmer l’importation', '1 article ajouté.'],
+    ['de', 'Zur Liste hinzufügen', 'Import bestätigen', '1 Eintrag hinzugefügt.'],
+    ['nb', 'Legg til i listen', 'Bekreft import', 'La til 1 vare.'],
+    ['is', 'Bæta við lista', 'Staðfesta innflutning', 'Bætti við 1 vöru.'],
+    ['fo', 'Legg afturat listanum', 'Vátta innlestur', 'Legði 1 vøru afturat.'],
+  ] as const)(
+    'uses %s throughout the import without translating items',
+    async (language, add, confirm, result) => {
+      const { backend } = await mount();
+      card.setConfig({ entity: ENTITY, language });
+      await enterDraft('Milk\nSmør 🧈');
+      const root = card.shadowRoot!;
+      expect(root.querySelector('h2')?.textContent).toBe(add);
+      expect(addButton().textContent?.trim()).toBe(add);
+      addButton().click();
+      await settle();
+      expect(root.querySelector('dialog')?.lang).toBe(language);
+      expect(root.querySelector('li')?.textContent).toBe('Smør 🧈');
+      expect(confirmButton().textContent?.trim()).toBe(confirm);
+      confirmButton().click();
+      await settle();
+      expect(root.querySelector('.import-result')?.textContent).toBe(result);
+      expect(backend.items.map((item) => item.summary)).toEqual(['Milk', 'Smør 🧈']);
+    },
+  );
+
+  it('updates a visible error and preview in place and keeps the title and draft', async () => {
+    await mount();
+    const config = { entity: ENTITY, title: 'Hjemme' };
+    const draft = await enterDraft('-');
+    addButton().click();
+    await settle();
+    card.setConfig({ ...config, language: 'nb' });
+    await card.updateComplete;
+    expect(card.shadowRoot!.querySelector('[role=alert]')?.textContent).toContain(
+      'Fant ingen varer',
+    );
+    await enterDraft('Milk\nPære');
+    addButton().click();
+    await settle();
+    card.setConfig({ ...config, language: 'de' });
+    await card.updateComplete;
+    expect(card.shadowRoot!.querySelector('h2')?.textContent).toBe('Hjemme');
+    expect(draft.value).toBe('Milk\nPære');
+    expect(card.shadowRoot!.querySelector('dialog[open]')?.textContent).toContain(
+      '1 Duplikat übersprungen',
+    );
+    expect(confirmButton().textContent?.trim()).toBe('Import bestätigen');
+  });
+
   it('does not render list rows for existing items', async () => {
     await mount(
       createBackend([
