@@ -28,7 +28,12 @@ export function inspect(text, type) {
     }
   }
   for (const [reason, pattern] of checks) if (pattern.test(text)) return reason;
-  for (const [email] of text.matchAll(/[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/gi)) {
+  // Dependabot uses a public support address in its generated commit trailer.
+  const content =
+    type === 'commit'
+      ? text.replace(/^Signed-off-by: dependabot\[bot\] <support@github\.com>$/gm, '')
+      : text;
+  for (const [email] of content.matchAll(/[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/gi)) {
     if (
       !noReply.test(email) &&
       email !== 'cursoragent@cursor.com' &&

@@ -2,6 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { inspect } from './privacy.mjs';
 
+test('only exempts the exact Dependabot support trailer in commits', () => {
+  const trailer = 'Signed-off-by: dependabot[bot] <support' + '@github.com>';
+  assert.equal(inspect('Update\n\n' + trailer, 'commit'), undefined);
+  assert.ok(inspect(trailer, 'blob'));
+  assert.ok(inspect(trailer.replace('support', 'person'), 'commit'));
+  assert.ok(inspect(trailer.replace('dependabot[bot]', 'someone'), 'commit'));
+});
+
 test('author, committer and annotated tag identities must use no-reply addresses', () => {
   for (const field of ['author', 'committer', 'tagger']) {
     const type = field === 'tagger' ? 'tag' : 'commit';
