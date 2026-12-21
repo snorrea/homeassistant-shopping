@@ -1,3 +1,4 @@
+import { messages, type LocalizedMessage, type Messages } from './i18n.js';
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
@@ -17,6 +18,7 @@ import {
   isAvailableTodoState,
   isOnline,
   listItems,
+  errorText,
   loadStateFromAdapterError,
   subscribeItems,
   validateTodoEntity,
@@ -31,7 +33,11 @@ import {
 } from './types.js';
 import { createCardEditor } from './ui/card-editor.js';
 import { cardStyles } from './ui/styles.js';
-import { addedCountMessage, interruptedImportMessage, pluralize } from './util/format.js';
+import {
+  addedCountMessage,
+  interruptedImportMessage,
+  importStoppedMessage,
+} from './util/format.js';
 
 /** Intake companion: bulk paste/add only. Native HA list owns viewing/check-off. */
 export class HouseholdListIntakeCard extends LitElement {
@@ -54,14 +60,14 @@ export class HouseholdListIntakeCard extends LitElement {
   private _incomplete: string[] = [];
   private _incompleteKeys = new Set<string>();
   @state() private _loadState: CardLoadState = 'loading';
-  @state() private _errorMessage = '';
+  @state() private _errorMessage?: LocalizedMessage;
   @state() private _draft = '';
   @state() private _preview: IntakePreview | null = null;
-  @state() private _previewMessage = '';
+  @state() private _listChanged = false;
   @state() private _checkingItems = false;
   @state() private _importing = false;
   @state() private _importProgress: ImportProgress | null = null;
-  @state() private _importResult = '';
+  @state() private _importResult?: LocalizedMessage;
 
   private _generation = 0;
   private _readSeq = 0;
@@ -116,9 +122,9 @@ export class HouseholdListIntakeCard extends LitElement {
     this._preview = null;
   }
 
-  private _feedback(message: string, asError = true): void {
-    this._importResult = asError ? '' : message;
-    this._errorMessage = asError ? message : '';
+  private _feedback(message: LocalizedMessage, asError = true): void {
+    this._importResult = asError ? undefined : message;
+    this._errorMessage = asError ? message : undefined;
   }
 
   private _onHassUpdate(): void {
@@ -129,7 +135,7 @@ export class HouseholdListIntakeCard extends LitElement {
     if (!isOnline(hass)) {
       this._preview = null;
       this._loadState = 'offline';
-      this._errorMessage = 'Home Assistant is offline. Your draft is preserved.';
+      this._errorMessage = (t) => t.offline;
       return;
     }
 
@@ -194,14 +200,14 @@ export class HouseholdListIntakeCard extends LitElement {
     this._readSeq = 0;
     this._checkingItems = false;
     this._preview = null;
-    this._previewMessage = '';
+    this._listChanged = false;
     const entityId = this._config?.entity ?? null;
     if (this._entityId !== entityId) this._importProgress = null;
     this._entityId = entityId;
     this._incomplete = [];
     this._incompleteKeys.clear();
     this._loadState = 'loading';
-    this._errorMessage = '';
+    this._errorMessage = undefined;
 
     const hass = this.hass;
     this._connection = hass?.connection;
@@ -259,24 +265,23 @@ export class HouseholdListIntakeCard extends LitElement {
   }
 
   private _receiveItems(items: TodoItem[]): void {
-    if (this._loadState !== 'ready') this._errorMessage = '';
+    if (this._loadState !== 'ready') this._errorMessage = undefined;
     this._incomplete = incompleteSummaries(items);
     this._incompleteKeys = new Set(this._incomplete.map(normalizeForCompare));
     this._loadState = 'ready';
   }
 
   private _applyAdapterError(err: unknown): void {
-    const mapped = loadStateFromAdapterError(err);
-    this._loadState = mapped.loadState;
-    this._errorMessage = mapped.message;
+    this._loadState = loadStateFromAdapterError(err);
+    this._errorMessage = (t) => errorText(err, t);
   }
 
   private _onDraftInput(event: Event): void {
     this._draft = (event.target as HTMLTextAreaElement).value;
-    this._importResult = '';
+    this._importResult = undefined;
     if (this._preview) this._preview = null;
     if (this._errorMessage && this._loadState === 'ready') {
-      this._errorMessage = '';
+      this._errorMessage = undefined;
     }
   }
 
@@ -294,7 +299,7 @@ export class HouseholdListIntakeCard extends LitElement {
     return planIntake(this._draft, this._incomplete, allowDuplicates);
   }
 
-  private _showPlanError(message: string): void {
+  private _showPlanError(message: LocalizedMessage): void {
     this._feedback(message);
     this._preview = null;
   }
@@ -321,12 +326,12 @@ export class HouseholdListIntakeCard extends LitElement {
       this._showPlanError(plan.message);
       return;
     }
-    this._errorMessage = '';
+    this._errorMessage = undefined;
     if (plan.kind === 'import') {
       void this._runImport(plan.items);
       return;
     }
-    this._previewMessage = '';
+    this._listChanged = false;
     this._preview = plan.preview;
   }
 
@@ -337,8 +342,8 @@ export class HouseholdListIntakeCard extends LitElement {
       this._showPlanError(plan.message);
       return;
     }
-    this._errorMessage = '';
-    this._previewMessage = '';
+    this._errorMessage = undefined;
+    this._listChanged = false;
     this._preview = toIntakePreview(plan, allowDuplicates);
   }
 
@@ -368,7 +373,7 @@ export class HouseholdListIntakeCard extends LitElement {
       next.selected.some((item, index) => item !== previous.selected[index]) ||
       next.selected.length !== previous.selected.length
     ) {
-      this._previewMessage = 'The list changed. Review the updated items.';
+      this._listChanged = true;
       this._preview = next;
       return;
     }
@@ -384,8 +389,8 @@ export class HouseholdListIntakeCard extends LitElement {
     const generation = this._generation;
     this._importing = true;
     this._preview = null;
-    this._errorMessage = '';
-    this._importResult = '';
+    this._errorMessage = undefined;
+    this._importResult = undefined;
 
     try {
       const result = await runSequentialImport(candidates, {
@@ -408,18 +413,21 @@ export class HouseholdListIntakeCard extends LitElement {
           result.progressIndex,
           result.total,
         );
-        this._feedback(result.message);
+        this._feedback((t) =>
+          importStoppedMessage(result.confirmed, result.total, errorText(result.error, t), t),
+        );
       } else if (result.status === 'stale' && result.remaining.length > 0) {
         this._draft = result.remaining.join('\n');
         this._importProgress = retryProgress(result.confirmed, result.remaining);
         if (this._loadState === 'ready' && isOnline(this.hass)) {
-          this._feedback(interruptedImportMessage(result.confirmed));
+          this._feedback((t) => interruptedImportMessage(result.confirmed, t));
         }
       } else {
         this._draft = '';
         this._importProgress = null;
         this._feedback(
-          addedCountMessage(result.confirmed, result.status === 'ok' ? result.skipped : 0),
+          (t) =>
+            addedCountMessage(result.confirmed, result.status === 'ok' ? result.skipped : 0, t),
           false,
         );
       }
@@ -458,22 +466,24 @@ export class HouseholdListIntakeCard extends LitElement {
   }
 
   override render() {
+    const t = messages(this._config?.language);
     const title = cardTitle(this._config);
     const progress = this._importProgress;
-    const result = this._loadState === 'ready' && !this._errorMessage ? this._importResult : '';
+    const result =
+      this._loadState === 'ready' && !this._errorMessage ? this._importResult?.(t) : '';
     return html`
-      <div class="card" role="region" aria-label=${title}>
+      <div lang=${this._config?.language ?? 'en'} class="card" role="region" aria-label=${title}>
         <div class="header">
           <h2>${title}</h2>
         </div>
 
-        ${this._renderBanner()}
+        ${this._renderBanner(t)}
 
         <div class="composer">
-          <label class="sr-only" for="hl-draft">Add items</label>
+          <label class="sr-only" for="hl-draft">${t.addItems}</label>
           <textarea
             id="hl-draft"
-            placeholder="Paste a grocery list or type an item"
+            placeholder=${t.placeholder}
             dir="auto"
             rows="3"
             .value=${live(this._draft)}
@@ -489,8 +499,8 @@ export class HouseholdListIntakeCard extends LitElement {
             >
               ${
                 this._importing
-                  ? `Adding ${progress?.current ?? 0}/${progress?.total ?? 0}`
-                  : 'Add to list'
+                  ? `${t.adding} ${progress?.current ?? 0}/${progress?.total ?? 0}`
+                  : t.add
               }
             </button>
           </div>
@@ -498,20 +508,21 @@ export class HouseholdListIntakeCard extends LitElement {
 
         <p class="import-result" role="status">${result}</p>
       </div>
-      ${this._previewTemplate()}
+      ${this._previewTemplate(t)}
     `;
   }
 
-  private _renderBanner() {
-    const model = bannerModel({
-      loadState: this._loadState,
-      errorMessage:
-        this._errorMessage ||
-        (this._loadState === 'ready' && !this._canCreate()
-          ? 'This to-do list is read-only. Choose a list that allows adding items.'
-          : ''),
-      importProgress: this._importProgress,
-    });
+  private _renderBanner(t: Messages) {
+    const model = bannerModel(
+      {
+        loadState: this._loadState,
+        errorMessage:
+          this._errorMessage?.(t) ||
+          (this._loadState === 'ready' && !this._canCreate() ? t.locked : ''),
+        importProgress: this._importProgress,
+      },
+      t,
+    );
     if (!model) return nothing;
     return html`<p
       class="status-banner"
@@ -521,20 +532,19 @@ export class HouseholdListIntakeCard extends LitElement {
       ${model.message}
       ${
         this._loadState === 'error' || this._loadState === 'unauthorized'
-          ? html`<button type="button" @click=${this._restartSubscription}>
-              Retry loading list
-            </button>`
+          ? html`<button type="button" @click=${this._restartSubscription}>${t.retry}</button>`
           : nothing
       }
     </p>`;
   }
 
-  private _previewTemplate(): TemplateResult {
+  private _previewTemplate(t: Messages): TemplateResult {
     const preview = this._preview;
     return html`
       <dialog
         class="preview-layer"
-        aria-label="Import preview"
+        lang=${this._config?.language ?? 'en'}
+        aria-label=${t.preview}
         @cancel=${(event: Event) => {
           event.preventDefault();
           this._cancelPreview();
@@ -543,39 +553,31 @@ export class HouseholdListIntakeCard extends LitElement {
           if (event.target === event.currentTarget) this._cancelPreview();
         }}
       >
-        ${preview ? this._previewContents(preview) : nothing}
+        ${preview ? this._previewContents(preview, t) : nothing}
       </dialog>
     `;
   }
 
-  private _previewContents(preview: IntakePreview): TemplateResult {
+  private _previewContents(preview: IntakePreview, t: Messages): TemplateResult {
     const count = preview.selected.length;
     const canConfirm = count > 0;
     return html`
       <div class="preview">
         <h3>
-          ${
-            canConfirm
-              ? html`Add ${count} ${pluralize(count, 'item')}`
-              : html`No new items selected`
-          }
+          ${canConfirm ? t.selection(count) : t.none}
           ${
             preview.skippedCount
-              ? html`<span class="muted">
-                  (${preview.skippedCount} ${pluralize(preview.skippedCount, 'duplicate')} skipped)
-                </span>`
+              ? html`<span class="muted"> (${t.skipped(preview.skippedCount)}) </span>`
               : nothing
           }
         </h3>
-        <p class="muted preview-message" role="status">${this._previewMessage}</p>
+        <p class="muted preview-message" role="status">${this._listChanged ? t.changed : ''}</p>
         ${
           canConfirm
             ? html`<ul>
                 ${preview.selected.map((name) => html`<li dir="auto">${name}</li>`)}
               </ul>`
-            : html`<p class="muted">
-                Enable Allow duplicates to include skipped items, or edit the paste.
-              </p>`
+            : html`<p class="muted">${t.hint}</p>`
         }
         <label class="checkbox-row">
           <input
@@ -584,7 +586,7 @@ export class HouseholdListIntakeCard extends LitElement {
             .checked=${preview.allowDuplicates}
             @change=${(event: Event) => this._toggleAllowDuplicates(event)}
           />
-          Allow duplicates
+          ${t.allow}
         </label>
         <div class="actions">
           <button
@@ -593,9 +595,9 @@ export class HouseholdListIntakeCard extends LitElement {
             ?disabled=${!canConfirm || this._mutationsDisabled()}
             @click=${() => this._confirmPreview()}
           >
-            Confirm import
+            ${t.confirm}
           </button>
-          <button type="button" autofocus @click=${this._cancelPreview}>Cancel</button>
+          <button type="button" autofocus @click=${this._cancelPreview}>${t.cancel}</button>
         </div>
       </div>
     `;

@@ -1,10 +1,9 @@
+import { messages, resolveLanguage } from '../i18n.js';
 import type { HouseholdListIntakeCardConfig, HomeAssistant } from '../types.js';
 import { canCreateItems, isAvailableTodoState } from '../ha/todo-adapter.js';
 import { isTodoEntityId } from './todo-id.js';
 
 export { isTodoEntityId };
-
-const DEFAULT_TITLE = 'Add to list';
 
 /** Validate and normalize Lovelace YAML into a typed config. */
 export function normalizeCardConfig(config: unknown): HouseholdListIntakeCardConfig {
@@ -12,21 +11,23 @@ export function normalizeCardConfig(config: unknown): HouseholdListIntakeCardCon
     throw new Error('Invalid configuration');
   }
   const raw = config as Record<string, unknown>;
+  const language = resolveLanguage(raw.language);
   if (!raw.entity || typeof raw.entity !== 'string') {
-    throw new Error('You need to define an entity (todo.*)');
+    throw new Error(messages(language).entityRequired);
   }
   if (!isTodoEntityId(raw.entity)) {
-    throw new Error('entity must be a todo.* entity');
+    throw new Error(messages(language).invalidEntity);
   }
 
   const next: HouseholdListIntakeCardConfig = { entity: raw.entity };
+  if (raw.language !== undefined) next.language = language;
   if (typeof raw.title === 'string') next.title = raw.title;
   if (typeof raw.type === 'string') next.type = raw.type;
   return next;
 }
 
 export function cardTitle(config: HouseholdListIntakeCardConfig | undefined): string {
-  return config?.title?.trim() || DEFAULT_TITLE;
+  return config?.title?.trim() || messages(config?.language).add;
 }
 
 export function stubCardConfig(

@@ -1,3 +1,4 @@
+import { messages, type LocalizedMessage } from '../i18n.js';
 import { isTodoEntityId } from '../domain/todo-id.js';
 import {
   type CardLoadState,
@@ -19,12 +20,18 @@ export type TodoAdapterErrorCode =
 
 export class TodoAdapterError extends Error {
   constructor(
-    message: string,
+    readonly description: string | LocalizedMessage,
     readonly code: TodoAdapterErrorCode,
   ) {
-    super(message);
+    super(typeof description === 'string' ? description : description(messages()));
     this.name = 'TodoAdapterError';
   }
+}
+
+export function errorText(err: unknown, t = messages()): string {
+  if (err instanceof TodoAdapterError && typeof err.description === 'function')
+    return err.description(t);
+  return err instanceof Error ? err.message : t.failed;
 }
 
 export interface SubscribeHandle {
@@ -43,12 +50,11 @@ function hasFeature(supported: number, feature: number): boolean {
 function extractHaError(err: unknown): { message: string; code?: string } {
   if (err && typeof err === 'object') {
     const obj = err as Record<string, unknown>;
-    const message =
-      typeof obj.message === 'string' && obj.message ? obj.message : 'Request failed.';
+    const message = typeof obj.message === 'string' && obj.message ? obj.message : '';
     const code = typeof obj.code === 'string' ? obj.code : undefined;
     return code ? { message, code } : { message };
   }
-  return { message: 'Request failed.' };
+  return { message: '' };
 }
 
 function isUnauthorized(info: { message: string; code?: string }): boolean {
@@ -56,30 +62,20 @@ function isUnauthorized(info: { message: string; code?: string }): boolean {
   return /auth|permission|unauthorized|not allowed/i.test(info.message);
 }
 
-function throwMappedMutationError(err: unknown, unauthorizedMessage: string): never {
+function throwMappedMutationError(err: unknown, unauthorizedMessage: LocalizedMessage): never {
   const info = extractHaError(err);
   if (isUnauthorized(info)) {
     throw new TodoAdapterError(unauthorizedMessage, 'unauthorized');
   }
-  throw new TodoAdapterError(info.message, 'mutation_failed');
+  throw new TodoAdapterError(info.message || ((t) => t.failed), 'mutation_failed');
 }
 
-export function loadStateFromAdapterError(err: unknown): {
-  loadState: CardLoadState;
-  message: string;
-} {
+export function loadStateFromAdapterError(err: unknown): CardLoadState {
   if (err instanceof TodoAdapterError) {
-    if (err.code === 'offline') return { loadState: 'offline', message: err.message };
-    if (err.code === 'unauthorized') return { loadState: 'unauthorized', message: err.message };
-    if (err.code === 'unavailable' || err.code === 'invalid_entity') {
-      return { loadState: 'unavailable', message: err.message };
-    }
-    return { loadState: 'error', message: err.message };
+    if (err.code === 'offline' || err.code === 'unauthorized') return err.code;
+    if (err.code === 'unavailable' || err.code === 'invalid_entity') return 'unavailable';
   }
-  return {
-    loadState: 'error',
-    message: err instanceof Error ? err.message : 'Something went wrong.',
-  };
+  return 'error';
 }
 
 export function validateTodoEntity(
@@ -89,47 +85,38 @@ export function validateTodoEntity(
   if (!entityId || typeof entityId !== 'string') {
     return {
       ok: false,
-      error: new TodoAdapterError(
-        'Configure a to-do entity (entity: todo.your_list).',
-        'invalid_entity',
-      ),
+      error: new TodoAdapterError((t) => t.entityRequired, 'invalid_entity'),
     };
   }
   if (!isTodoEntityId(entityId)) {
     return {
       ok: false,
-      error: new TodoAdapterError(
-        `Entity "${entityId}" is not a to-do list. Use an entity id starting with todo.`,
-        'invalid_entity',
-      ),
+      error: new TodoAdapterError((t) => t.invalidEntity, 'invalid_entity'),
     };
   }
   if (!hass) {
     return {
       ok: false,
-      error: new TodoAdapterError('Waiting for Home Assistant connection…', 'offline'),
+      error: new TodoAdapterError((t) => t.waiting, 'offline'),
     };
   }
   if (!isOnline(hass)) {
     return {
       ok: false,
-      error: new TodoAdapterError('Home Assistant is offline. Your draft is preserved.', 'offline'),
+      error: new TodoAdapterError((t) => t.offline, 'offline'),
     };
   }
   const state = hass.states[entityId];
   if (!state) {
     return {
       ok: false,
-      error: new TodoAdapterError(
-        `Entity ${entityId} is unavailable. Check Developer Tools → States.`,
-        'unavailable',
-      ),
+      error: new TodoAdapterError((t) => t.missing(entityId), 'unavailable'),
     };
   }
   if (!isAvailableTodoState(state)) {
     return {
       ok: false,
-      error: new TodoAdapterError(`The to-do list ${entityId} is not ready.`, 'unavailable'),
+      error: new TodoAdapterError((t) => t.notReady(entityId), 'unavailable'),
     };
   }
   return { ok: true, entityId };
@@ -166,7 +153,7 @@ function normalizeItems(raw: unknown[]): TodoItem[] {
 /** Explicit statuses — HA defaults `todo.get_items` to needs_action-only. */
 const GET_ITEMS_STATUSES = ['needs_action', 'completed'] as const;
 
-const MISSING_ITEMS = 'Home Assistant did not return to-do items for this list.';
+const MISSING_ITEMS: LocalizedMessage = (t) => t.missingItems;
 
 function itemsFromServiceResponse(result: unknown, entityId: string): TodoItem[] {
   type ItemsByEntity = Record<string, { items?: unknown }>;
@@ -204,16 +191,16 @@ export async function listItems(hass: HomeAssistant, entityId: string): Promise<
       throw new TodoAdapterError(MISSING_ITEMS, 'subscribe_failed');
     }
     return normalizeItems(response.items);
-  } catch (wsErr) {
+  } catch {
     try {
       return await listItemsViaService(hass, entityId);
     } catch (err) {
       if (err instanceof TodoAdapterError) throw err;
       const info = extractHaError(err);
       if (isUnauthorized(info)) {
-        throw new TodoAdapterError('You do not have permission to read this list.', 'unauthorized');
+        throw new TodoAdapterError((t) => t.deniedRead, 'unauthorized');
       }
-      throw new TodoAdapterError(info.message || extractHaError(wsErr).message, 'subscribe_failed');
+      throw new TodoAdapterError(info.message || ((t) => t.failed), 'subscribe_failed');
     }
   }
 }
@@ -228,7 +215,7 @@ export async function subscribeItems(
   generation: number,
 ): Promise<SubscribeHandle> {
   if (!isOnline(hass)) {
-    throw new TodoAdapterError('Home Assistant is offline.', 'offline');
+    throw new TodoAdapterError((t) => t.offline, 'offline');
   }
 
   try {
@@ -273,11 +260,11 @@ export async function addItem(
   summary: string,
 ): Promise<void> {
   if (!canCreateItems(hass, entityId)) {
-    throw new TodoAdapterError('This list does not support creating items.', 'unsupported');
+    throw new TodoAdapterError((t) => t.locked, 'unsupported');
   }
   try {
     await hass.callService('todo', 'add_item', { item: summary }, { entity_id: entityId }, false);
   } catch (err) {
-    throwMappedMutationError(err, 'You do not have permission to add items.');
+    throwMappedMutationError(err, (t) => t.deniedWrite);
   }
 }

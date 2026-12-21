@@ -1,5 +1,4 @@
 import type { ImportProgress } from '../types.js';
-import { importStoppedMessage } from '../util/format.js';
 
 export interface RunImportHooks {
   addItem: (summary: string) => Promise<void>;
@@ -16,7 +15,7 @@ export type RunImportResult =
       status: 'failed';
       confirmed: number;
       failed: string[];
-      message: string;
+      error: unknown;
       progressIndex: number;
       total: number;
     };
@@ -64,12 +63,11 @@ export async function runSequentialImport(
     } catch (err) {
       if (hooks.isStale()) return stale(i);
       const failed = candidates.slice(i);
-      const detail = err instanceof Error ? err.message : '';
       return {
         status: 'failed',
         confirmed,
         failed,
-        message: importStoppedMessage(confirmed, total, detail || undefined),
+        error: err,
         progressIndex: i + 1,
         total,
       };
