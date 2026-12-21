@@ -35,6 +35,10 @@ it('maps the original YAML to native list and intake cards on the same entity', 
   stack.dispatchEvent(new Event('ll-upgrade'));
   expect(Reflect.get(stack, 'hass')).toBe(card.hass);
 
+  card.setConfig({ entity, title: 'Groceries', language: 'fr' });
+  await Promise.resolve();
+  expect(createCardElement.mock.lastCall?.[0].cards[1].language).toBe('fr');
+
   card.setConfig({ entity, hide_completed: false });
   await Promise.resolve();
   expect(createCardElement.mock.lastCall?.[0].cards[0].hide_completed).toBe(false);

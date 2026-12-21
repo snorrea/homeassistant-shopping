@@ -28,7 +28,7 @@ describe('runSequentialImport', () => {
     if (result.status === 'failed') {
       expect(result.confirmed).toBe(1);
       expect(result.failed).toEqual(['B', 'C']);
-      expect(result.message).toMatch(/network/);
+      expect(result.error).toEqual(new Error('network'));
     }
   });
 

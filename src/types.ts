@@ -1,3 +1,4 @@
+import type { Language } from './i18n.js';
 import packageJson from '../package.json';
 
 /** Narrow Home Assistant / todo types used by the card. */
@@ -21,6 +22,7 @@ export interface HouseholdListIntakeCardConfig {
   type?: string;
   entity: string;
   title?: string;
+  language?: Language;
 }
 
 export interface LegacyHouseholdListsCardConfig extends HouseholdListIntakeCardConfig {

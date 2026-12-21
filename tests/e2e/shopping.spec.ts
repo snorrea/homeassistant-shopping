@@ -44,6 +44,36 @@ test.describe('household list intake card', () => {
     await expect(editor.getByLabel('Hide completed items')).toHaveCount(0);
   });
 
+  test('selects the control language without losing the list or dashboard settings', async ({
+    page,
+  }) => {
+    await page.goto('/?editor');
+    const editor = page.locator('household-list-intake-card-editor');
+    await editor.getByLabel('To-do list', { exact: true }).selectOption('todo.pantry');
+    const language = editor.getByLabel('Language', { exact: true });
+    await expect(language).toHaveValue('en');
+    await expect(language.locator('option')).toHaveText([
+      'English',
+      'Français',
+      'Deutsch',
+      'Norsk bokmål',
+      'Íslenska',
+      'Føroyskt',
+    ]);
+    await language.selectOption('fo');
+    await expect(editor.getByLabel('Mál', { exact: true })).toHaveValue('fo');
+    await expect(editor.getByLabel('Heiti (valfrítt)')).toHaveAttribute(
+      'placeholder',
+      'Legg afturat listanum',
+    );
+    const config = await page.evaluate(() => Reflect.get(window, '__editedConfig'));
+    expect(config).toMatchObject({
+      language: 'fo',
+      entity: 'todo.pantry',
+      grid_options: { columns: 6 },
+    });
+  });
+
   test('registers one picker entry when two resource URLs load the bundle', async ({ page }) => {
     await page.goto('/');
     const entries = await page.evaluate(async () => {

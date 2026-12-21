@@ -1,3 +1,4 @@
+import { messages } from './i18n.js';
 import { LitElement, html, nothing } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { normalizeCardConfig, stubCardConfig } from './domain/card-config.js';
@@ -32,6 +33,7 @@ export class LegacyHouseholdListsCard extends LitElement {
     if (
       this._stack &&
       next.entity === this._config?.entity &&
+      next.language === this._config.language &&
       next.title === this._config.title &&
       next.hide_completed === this._config.hide_completed
     ) {
@@ -68,11 +70,11 @@ export class LegacyHouseholdListsCard extends LitElement {
           {
             type: 'todo-list',
             entity: config.entity,
-            title: config.title?.trim() || 'Shopping',
+            title: config.title?.trim() || messages(config.language).shopping,
             hide_completed: config.hide_completed,
             hide_create: true,
           },
-          { type: `custom:${ELEMENT_NAME}`, entity: config.entity },
+          { type: `custom:${ELEMENT_NAME}`, entity: config.entity, language: config.language },
         ],
       });
       // Older frontend versions may return a native stack before its class is loaded.
@@ -96,9 +98,8 @@ export class LegacyHouseholdListsCard extends LitElement {
   override render() {
     if (this._loadFailed) {
       return html`<ha-card>
-        <p role="alert">
-          Could not load the native To-do list. Reload the dashboard or add a native To-do list and
-          a Household List Intake card.
+        <p role="alert" lang=${this._config?.language ?? 'en'}>
+          ${messages(this._config?.language).stackFailed}
         </p>
       </ha-card>`;
     }

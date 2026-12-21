@@ -1,3 +1,4 @@
+import { messages } from '../i18n.js';
 import type { CardLoadState, ImportProgress, TodoItem } from '../types.js';
 
 /** Incomplete item names only — completed entries are buy-again eligible. */
@@ -5,19 +6,24 @@ export function incompleteSummaries(items: readonly TodoItem[]): string[] {
   return items.filter((i) => i.status !== 'completed').map((i) => i.summary);
 }
 
-export type BannerModel =
-  | { tone: 'info' | 'warn' | 'error'; message: string; alert?: boolean }
-  | null;
+export type BannerModel = {
+  tone: 'info' | 'warn' | 'error';
+  message: string;
+  alert?: boolean;
+} | null;
 
-export function bannerModel(input: {
-  loadState: CardLoadState;
-  errorMessage: string;
-  importProgress: ImportProgress | null;
-}): BannerModel {
+export function bannerModel(
+  input: {
+    loadState: CardLoadState;
+    errorMessage: string;
+    importProgress: ImportProgress | null;
+  },
+  t = messages(),
+): BannerModel {
   const { loadState, errorMessage, importProgress } = input;
 
   if (loadState === 'loading') {
-    return { tone: 'info', message: 'Connecting to list…' };
+    return { tone: 'info', message: t.connecting };
   }
   if (loadState === 'offline') {
     return { tone: 'warn', message: errorMessage };
@@ -33,7 +39,7 @@ export function bannerModel(input: {
   if (importProgress && importProgress.failed.length > 0) {
     return {
       tone: 'warn',
-      message: `Added ${importProgress.confirmed}; ${importProgress.failed.length} remaining for retry.`,
+      message: t.remaining(importProgress.confirmed, importProgress.failed.length),
     };
   }
   return null;

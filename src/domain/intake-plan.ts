@@ -1,3 +1,4 @@
+import type { LocalizedMessage } from '../i18n.js';
 import { dedupeCandidates, parseGroceryList } from './parse-list.js';
 
 export interface IntakePreview {
@@ -7,7 +8,7 @@ export interface IntakePreview {
 }
 
 export type IntakePlan =
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: LocalizedMessage }
   | { kind: 'import'; items: string[] }
   | { kind: 'preview'; preview: IntakePreview };
 
@@ -22,7 +23,7 @@ export function planIntake(
 ): IntakePlan {
   const parsed = parseGroceryList(draft);
   if (!parsed.ok) {
-    return { kind: 'error', message: parsed.errors.map((e) => e.message).join(' ') };
+    return { kind: 'error', message: (t) => parsed.errors.map((e) => e.message(t)).join(' ') };
   }
 
   const deduped = dedupeCandidates(parsed.items, {
@@ -31,7 +32,7 @@ export function planIntake(
   });
 
   if (deduped.selected.length === 0 && deduped.skippedCount === 0) {
-    return { kind: 'error', message: 'No items to import.' };
+    return { kind: 'error', message: (t) => t.empty };
   }
 
   const preview: IntakePreview = {

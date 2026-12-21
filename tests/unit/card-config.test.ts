@@ -14,6 +14,14 @@ describe('card-config', () => {
     });
   });
 
+  it('falls back to English for unsupported YAML values', () => {
+    for (const language of ['es', '__proto__', 'constructor', null, 42]) {
+      expect(cardTitle(normalizeCardConfig({ entity: 'todo.pantry', language }))).toBe(
+        'Add to list',
+      );
+    }
+  });
+
   it('recognizes todo entity ids', () => {
     expect(isTodoEntityId('todo.shopping_list')).toBe(true);
     expect(isTodoEntityId('sensor.temp')).toBe(false);

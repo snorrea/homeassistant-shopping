@@ -1,3 +1,4 @@
+import type { LocalizedMessage } from '../i18n.js';
 import { MAX_IMPORT_ITEMS, MAX_ITEM_CHARS, MAX_PASTE_CHARS } from '../types.js';
 
 export interface ParseLimits {
@@ -8,7 +9,7 @@ export interface ParseLimits {
 
 export interface ParseError {
   code: 'empty' | 'too_large' | 'too_many_items' | 'item_too_long';
-  message: string;
+  message: LocalizedMessage;
   details?: { index?: number; length?: number; limit?: number };
 }
 
@@ -36,8 +37,7 @@ export interface DedupeResult {
   skippedCount: number;
 }
 
-const LIST_MARKER =
-  /^(?:[-*•]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)/u;
+const LIST_MARKER = /^(?:[-*•]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)/u;
 
 /** Bare markers with no item text (e.g. `-` or `1.`) are ignored. */
 const MARKER_ONLY = /^(?:[-*•](?:\s*\[[ xX]\])?|\d+[.)])\s*$/u;
@@ -86,7 +86,7 @@ export function parseGroceryList(raw: string, limits: ParseLimits = {}): ParseRe
       errors: [
         {
           code: 'too_large',
-          message: `Paste exceeds the ${maxChars.toLocaleString()}-character limit.`,
+          message: (t) => t.tooLarge(maxChars),
           details: { length: raw.length, limit: maxChars },
         },
       ],
@@ -108,7 +108,7 @@ export function parseGroceryList(raw: string, limits: ParseLimits = {}): ParseRe
       errors: [
         {
           code: 'empty',
-          message: 'No shopping items found. Paste one item per line.',
+          message: (t) => t.empty,
         },
       ],
     };
@@ -121,7 +121,7 @@ export function parseGroceryList(raw: string, limits: ParseLimits = {}): ParseRe
       errors: [
         {
           code: 'too_many_items',
-          message: `Too many items (${items.length}). Maximum is ${maxItems} per import.`,
+          message: (t) => t.tooMany(items.length, maxItems),
           details: { length: items.length, limit: maxItems },
         },
       ],
@@ -132,7 +132,7 @@ export function parseGroceryList(raw: string, limits: ParseLimits = {}): ParseRe
     if (item.length > maxItemChars) {
       errors.push({
         code: 'item_too_long',
-        message: `Item ${index + 1} exceeds ${maxItemChars} characters.`,
+        message: (t) => t.tooLong(index + 1, maxItemChars),
         details: { index, length: item.length, limit: maxItemChars },
       });
     }
@@ -149,17 +149,12 @@ export function parseGroceryList(raw: string, limits: ParseLimits = {}): ParseRe
  * Deduplicate against incomplete list items and within the paste.
  * Completed items are intentionally not treated as duplicates (buy-again).
  */
-export function dedupeCandidates(
-  candidates: string[],
-  options: DedupeOptions,
-): DedupeResult {
+export function dedupeCandidates(candidates: string[], options: DedupeOptions): DedupeResult {
   if (options.allowDuplicates) {
     return { selected: [...candidates], skippedCount: 0 };
   }
 
-  const existing = new Set(
-    [...options.existingIncomplete].map((s) => normalizeForCompare(s)),
-  );
+  const existing = new Set([...options.existingIncomplete].map((s) => normalizeForCompare(s)));
   const seen = new Set<string>();
   const selected: string[] = [];
   let skippedCount = 0;
