@@ -35,7 +35,7 @@ On older Home Assistant versions with HACS installed, open **HACS → ⋮ → Cu
 
 1. Download `household-list-intake-card.js` from [GitHub Releases](https://github.com/snorrea/homeassistant-shopping/releases), or build it from source.
 2. Copy it to `/config/www/household-list-intake-card.js`. If you created `www` for the first time, restart Home Assistant so it serves the directory at `/local/`.
-3. Under **Settings → Dashboards → ⋮ → Resources**, add `/local/household-list-intake-card.js?v=0.4.0` as a **JavaScript module**. Use the downloaded version in `?v=` and update it whenever you replace the file. For YAML-managed resources, add the same URL with `type: module` under `lovelace.resources`.
+3. Under **Settings → Dashboards → ⋮ → Resources**, add `/local/household-list-intake-card.js?v=0.5.0` as a **JavaScript module**. Use the downloaded version in `?v=` and update it whenever you replace the file. For YAML-managed resources, add the same URL with `type: module` under `lovelace.resources`.
 4. Reload the frontend, then add **Household List Intake** from the card picker.
 
 See the [migration and rollback guide](docs/DEPLOYMENT_HOME_ASSISTANT_OS.md) if you already load either card from `/local/`.
