@@ -68,6 +68,6 @@ npm run build
 npm run verify:distribution
 ```
 
-The build uses Node.js 22 in CI and produces `dist/household-list-intake-card.js`. The module includes its dependencies and can be copied directly to Home Assistant.
+Use Node.js 22.12+ on the 22.x line (used in CI), 24.x or 26+ for development. The build produces `dist/household-list-intake-card.js`. The module includes its dependencies and can be copied directly to Home Assistant.
 
 [Release and catalog instructions](docs/RELEASING.md) · [MIT license](LICENSE)

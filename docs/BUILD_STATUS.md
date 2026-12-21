@@ -1,5 +1,9 @@
 # Build status
 
+## Development dependencies
+
+The combined Dependabot changes use Vitest 5 and Vite 6.4.6. The local build produced the same JavaScript SHA-256 as the published v0.5.0 asset. Runtime dependencies are unchanged. The privacy check recognizes Dependabot's exact public sign-off in commit messages only.
+
 ## Repository privacy
 
 `npm run privacy` checks the committed history and runs the privacy tests. Follow [the release guide](RELEASING.md) to enable the local hook on each clone. No dashboard resource update is required.
