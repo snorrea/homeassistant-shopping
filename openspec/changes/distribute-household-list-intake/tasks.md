@@ -13,6 +13,7 @@
 
 - [x] 3.1 Document installation, manual migration, rollback, and public rollout.
 - [x] 3.2 Verify manual-resource migration on Home Assistant 2026.11 and exercise Marketplace's install and upgrade code with local release fixtures.
-- [ ] 3.3 Set public repository metadata and publish the first release after the owner reviews historical content.
-- [ ] 3.4 Verify a clean install and an update against public release assets.
-- [ ] 3.5 Submit the repository to the default catalog after the public validation passes.
+- [x] 3.3 Set public repository metadata and publish the release assets. See [public verification results](../../../docs/BUILD_STATUS.md).
+- [ ] 3.3a Complete the owner review of historical public content before catalog submission.
+- [x] 3.4 Verify a clean install and an update against public release assets.
+- [ ] 3.5 Submit the repository to the default catalog after public validation and owner clearance.
