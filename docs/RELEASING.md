@@ -21,7 +21,7 @@ Set a GitHub description such as **Bulk paste import for Home Assistant to-do li
 ## Publish a release
 
 1. Set the next version in `package.json` and `package-lock.json` with `npm version <version> --no-git-tag-version`. Merge the version and release changes to `main` through a pull request after privacy and quality checks pass.
-2. Tag that commit and push the tag. For the first release, use `git tag v0.4.0` and `git push origin v0.4.0`.
+2. Tag that commit with the matching version using `git tag vX.Y.Z` and `git push origin vX.Y.Z`. Replace X.Y.Z with the package version.
 3. The **Release** workflow runs the CI checks on that commit, verifies the tag matches the build, and publishes the standalone JS and SHA-256 checksum. GitHub generates release notes from the changes. The workflow uploads both assets to a draft before publishing it. A successful run triggers Marketplace validation when the repository is public.
 4. Check the release's JS and checksum assets. To recover an interrupted run, rerun the failed job or run **Release** from the Actions tab: choose **Use workflow from → Tags → vX.Y.Z**, enter that same tag, and run. Dispatching from a branch with only the tag input is ignored.
 

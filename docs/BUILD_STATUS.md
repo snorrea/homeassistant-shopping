@@ -1,5 +1,14 @@
 # Build status
 
+## Public distribution checks · 2026-12-22
+
+On a disposable Home Assistant Core 2026.11.0 instance with a writable Local To-do list, Edge loaded both supported card types from public GitHub releases.
+
+- Installed v0.5.0 through the Marketplace API. The first install created `www`. Restarting Core enabled the new `/local` path. Imported two items and upgraded through Marketplace to [v0.6.0](https://github.com/snorrea/homeassistant-shopping/releases/tag/v0.6.0). The resource ID stayed the same, the URL changed to v0.6.0, and the saved dashboard and item IDs, names and states matched exactly.
+- Removed the package and custom repository, then used **Marketplace → Add from link** and **Install** for v0.6.0. The served module matched the published SHA-256 file. Saved a title through the visual editor. At 390 × 844, confirmed a multiline import with Enter and completed an item with Space on the native list.
+- Tested both manual filenames with the public v0.5.0 bundle. Removed each manual resource before installing v0.6.0. After reload, one Marketplace module served both YAML types. Active and completed items persisted and the legacy card imported two more items.
+- [Public Marketplace validation](https://github.com/snorrea/homeassistant-shopping/actions/runs/51076175861) passed. Older standalone HACS and physical Companion devices were outside this test.
+
 ## Paste & Shop (v0.6.0)
 
 The Marketplace name and card picker now use Paste & Shop. The SVG icon ships inside `dist/household-list-intake-card.js`. Both YAML types and the release filename are unchanged.
@@ -29,7 +38,7 @@ The editor and YAML support six languages. English remains the default. The loca
 
 Updated 2026-11-13 for [Marketplace distribution](https://github.com/snorrea/homeassistant-shopping/issues/1).
 
-The release candidate is `0.4.0`. The build emits `dist/household-list-intake-card.js` with SHA-256 `8c20efe4c1f375878bb703706dbb46f75ed05231680ece94638bbd13a409e0f2`. The bundle carries the current intake card and compatibility for the original `custom:household-lists-card` YAML.
+The v0.4.0 candidate build emitted `dist/household-list-intake-card.js` with SHA-256 `8c20efe4c1f375878bb703706dbb46f75ed05231680ece94638bbd13a409e0f2`.
 
 | Check                                                     | Result                                                                                                                                                   |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -40,5 +49,3 @@ The release candidate is `0.4.0`. The build emits `dist/household-list-intake-ca
 | `actionlint`                                              | Passed.                                                                                                                                                  |
 | Home Assistant Core 2026.11.0                             | Verified the manual upgrade from 0.3.8, both YAML types, native Local To-do data, the editor, and concurrent list changes on a disposable instance.      |
 | Marketplace Core 2026.11.0                                | With local release fixtures, verified first install and upgrade of the bundle and checksum, and confirmed the same dashboard resource was updated.       |
-
-Public release, HACS validation against the public repository, real GitHub-backed Marketplace and HACS installation, and catalog submission remain pending. Follow the [release guide](RELEASING.md). The browser matrix covers a phone-width viewport. Physical Companion devices were outside the test setup.

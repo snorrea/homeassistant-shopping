@@ -30,7 +30,7 @@ Choose the control language in the card editor. Pasted items support Unicode and
 
 1. In Home Assistant 2026.11 or later, open **Settings → Marketplace** and select **Add from link**. Connect your GitHub account if prompted.
 2. Enter `https://github.com/snorrea/homeassistant-shopping`, open **Paste & Shop**, and select **Install**.
-3. Reload Home Assistant in your browser or reopen the Companion app. If Home Assistant asks for a restart to serve dashboard resources, follow the prompt.
+3. Reload Home Assistant in your browser or reopen the Companion app. If Marketplace created the `www` folder for the first time and the module returns HTTP 404, restart Home Assistant once to enable `/local`, then reload.
 4. In dashboard edit mode, choose **Add card → Paste & Shop** and select your to-do entity. Add a native **To-do list** card with the same entity to view and check off items.
 
 ### HACS
